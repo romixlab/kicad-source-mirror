@@ -127,6 +127,17 @@ ERC_SETTINGS::ERC_SETTINGS( JSON_SETTINGS* aParent, const std::string& aPath ) :
     m_ERCSeverities[ERCE_BERC_ERROR]              = RPT_SEVERITY_ERROR;
     m_ERCSeverities[ERCE_BERC_WARNING]            = RPT_SEVERITY_WARNING;
     m_ERCSeverities[ERCE_BERC_SUGGESTION]         = RPT_SEVERITY_IGNORE;
+
+    // Tests better_erc covers by default, with design-level rules: RAIL-5, WIRE-2, WIRE-14,
+    // NAME-12 and WIRE-1.
+    m_ERCSeverities[ERCE_POWERPIN_NOT_DRIVEN]     = RPT_SEVERITY_IGNORE;
+    m_ERCSeverities[ERCE_SIMILAR_LABELS]          = RPT_SEVERITY_IGNORE;
+    m_ERCSeverities[ERCE_SIMILAR_LABEL_AND_POWER] = RPT_SEVERITY_IGNORE;
+    m_ERCSeverities[ERCE_SIMILAR_POWER]           = RPT_SEVERITY_IGNORE;
+    m_ERCSeverities[ERCE_GROUND_PIN_NOT_GROUND]   = RPT_SEVERITY_IGNORE;
+    m_ERCSeverities[ERCE_DUPLICATE_REFERENCE]     = RPT_SEVERITY_IGNORE;
+    m_ERCSeverities[ERCE_UNANNOTATED]             = RPT_SEVERITY_IGNORE;
+    m_ERCSeverities[ERCE_LABEL_SINGLE_PIN]        = RPT_SEVERITY_IGNORE;
 #endif
 
     m_params.emplace_back( new PARAM_LAMBDA<nlohmann::json>( "rule_severities",
