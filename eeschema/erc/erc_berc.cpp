@@ -28,6 +28,9 @@
 #include <erc/erc.h>
 #include <erc/erc_item.h>
 #include <erc/erc_settings.h>
+#include <eeschema_settings.h>
+#include <pgm_base.h>
+#include <settings/settings_manager.h>
 #include <project.h>
 #include <richio.h>
 #include <sch_io/kicad_sexpr/sch_io_kicad_sexpr.h>
@@ -511,13 +514,24 @@ int ERC_TESTER::TestBetterErc()
                 added++;
             };
 
+    // better_erc measures texts in the font the editor draws them in: its live default font
+    std::vector<berc::Setting> settings;
+    EESCHEMA_SETTINGS*         cfg = GetAppSettings<EESCHEMA_SETTINGS>( "eeschema" );
+    wxString                   defaultFont = cfg ? cfg->m_Appearance.default_font : wxString();
+
+    settings.push_back( berc::Setting{ rust::String( "drawing.font" ),
+                                       rust::String( defaultFont.IsEmpty()
+                                                             ? std::string( "KiCad Font" )
+                                                             : defaultFont.ToStdString( wxConvUTF8 ) ) } );
+
     rust::Vec<berc::Violation> violations;
 
     try
     {
         violations = berc::check( rust::Str( main.ToStdString( wxConvUTF8 ) ),
                                   rust::Slice<const berc::EditedFile>( edited.data(), edited.size() ),
-                                  bercUnits( m_bercUnits ) );
+                                  bercUnits( m_bercUnits ),
+                                  rust::Slice<const berc::Setting>( settings.data(), settings.size() ) );
     }
     catch( const std::exception& e ) // rust::Error is a std::exception
     {
