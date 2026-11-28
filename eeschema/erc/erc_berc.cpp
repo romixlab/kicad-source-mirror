@@ -344,8 +344,8 @@ int ERC_TESTER::TestBetterErc()
 
     int unplaced = 0;
 
-    // The marker sits on the first part or pin, else at the first location in a sheet, else on
-    // the first net's driver.  It keeps every named item on its own sheet.
+    // The marker sits on the first part or pin, else at the first location in a sheet (one with a
+    // position first), else on the first net's driver.  It keeps every named item on its own sheet.
     auto anchorOf =
             [&]( const berc::Violation& aViolation ) -> ANCHOR
             {
@@ -438,8 +438,19 @@ int ERC_TESTER::TestBetterErc()
                     return anchor;
                 }
 
+                // A location with a position first: a sheet's own location has none and would
+                // put the marker in the sheet's corner.
+                std::vector<const berc::Location*> byPos;
+
                 for( const berc::Location& loc : aViolation.locations )
+                    byPos.push_back( &loc );
+
+                std::stable_partition( byPos.begin(), byPos.end(),
+                                       []( const berc::Location* l ) { return l->has_pos; } );
+
+                for( const berc::Location* locp : byPos )
                 {
+                    const berc::Location& loc = *locp;
                     PLACED p = placeLocation( loc );
 
                     if( !p.sheet )
