@@ -34,6 +34,9 @@ wxString formatSeverities( int aSeverities )
     if( aSeverities & RPT_SEVERITY_WARNING )
         items.push_back( wxS( "Warnings" ) );
 
+    if( aSeverities & RPT_SEVERITY_INFO )
+        items.push_back( wxS( "Info" ) );
+
     if( aSeverities & RPT_SEVERITY_EXCLUSION )
         items.push_back( wxS( "Exclusions" ) );
 

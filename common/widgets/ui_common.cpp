@@ -57,6 +57,8 @@ SEVERITY SeverityFromString( const wxString& aSeverity )
 {
     if( aSeverity == wxT( "warning" ) )
         return RPT_SEVERITY_WARNING;
+    else if( aSeverity == wxT( "info" ) )
+        return RPT_SEVERITY_INFO;
     else if( aSeverity == wxT( "ignore" ) )
         return RPT_SEVERITY_IGNORE;
     else
@@ -70,6 +72,8 @@ wxString SeverityToString( const SEVERITY& aSeverity )
         return wxT( "ignore" );
     else if( aSeverity == RPT_SEVERITY_WARNING )
         return wxT( "warning" );
+    else if( aSeverity == RPT_SEVERITY_INFO )
+        return wxT( "info" );
     else
         return wxT( "error" );
 }

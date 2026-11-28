@@ -96,7 +96,8 @@ DIALOG_SCHEMATIC_SETUP::DIALOG_SCHEMATIC_SETUP( SCH_EDIT_FRAME* aFrame ) :
             {
                 ERC_SETTINGS& ercSettings = m_frame->Schematic().ErcSettings();
                 return new PANEL_SETUP_SEVERITIES( aParent, ERC_ITEM::GetItemsWithSeverities(),
-                                                   ercSettings.m_ERCSeverities, m_pinToPinError.get() );
+                                                   ercSettings.m_ERCSeverities, m_pinToPinError.get(),
+                                                   true );
             }, _( "Violation Severity" ) );
 
     m_pinMapPage = m_treebook->GetPageCount();

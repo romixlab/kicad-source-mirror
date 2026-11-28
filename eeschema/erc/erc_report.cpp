@@ -72,6 +72,8 @@ wxString ERC_REPORT::GetTextReport()
 
     int            err_count = 0;
     int            warn_count = 0;
+    int            suggestion_count = 0;
+    int            info_count = 0;
     int            total_count = 0;
     SCH_SHEET_LIST sheetList = m_sch->BuildSheetListSortedByPageNumbers();
 
@@ -102,21 +104,28 @@ wxString ERC_REPORT::GetTextReport()
 
             total_count++;
 
-            switch( severity )
+            switch( ErcMarkerKind( item->GetErrorCode(), severity ) )
             {
-            case RPT_SEVERITY_ERROR:   err_count++;  break;
-            case RPT_SEVERITY_WARNING: warn_count++; break;
-            default:                                 break;
+            case ERC_MARKER_KIND::ERROR:      err_count++;        break;
+            case ERC_MARKER_KIND::WARNING:    warn_count++;       break;
+            case ERC_MARKER_KIND::SUGGESTION: suggestion_count++; break;
+            case ERC_MARKER_KIND::INFO:       info_count++;       break;
+            default:                                              break;
             }
 
             msg << item->ShowReport( &unitsProvider, severity, itemMap );
         }
     }
 
-    msg << wxString::Format( wxT( "\n ** ERC messages: %d  Errors %d  Warnings %d\n" ),
+    msg << wxString::Format( wxT( "\n ** ERC messages: %d  Errors %d  Warnings %d" ),
                              total_count,
                              err_count,
                              warn_count );
+
+    if( m_reportedSeverities & RPT_SEVERITY_INFO )
+        msg << wxString::Format( wxT( "  Suggestions %d  Info %d" ), suggestion_count, info_count );
+
+    msg << wxT( "\n" );
 
     msg << wxT( "\n ** Ignored checks:\n" );
 
@@ -175,6 +184,12 @@ bool ERC_REPORT::WriteJsonReport( const wxString& aFullFileName )
 
     if( m_reportedSeverities & RPT_SEVERITY_WARNING )
         reportHead.included_severities.push_back( wxS( "warning" ) );
+
+    if( m_reportedSeverities & RPT_SEVERITY_INFO )
+    {
+        reportHead.included_severities.push_back( wxS( "suggestion" ) );
+        reportHead.included_severities.push_back( wxS( "info" ) );
+    }
 
     if( m_reportedSeverities & RPT_SEVERITY_EXCLUSION )
         reportHead.included_severities.push_back( wxS( "exclusion" ) );

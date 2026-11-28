@@ -43,11 +43,12 @@ public:
      * @param aItems is a list of error types that can have a severity.  Must have one or more!
      * @param aSeverities is a map of error code to severity
      * @param aPinMapSpecialCase is used to special-case the ERCE_PIN_TO_PIN_WARNING
+     * @param aOfferInfo offers Info as a severity besides Error, Warning and Ignore
      */
     PANEL_SETUP_SEVERITIES( wxWindow* aParentWindow,
                             std::vector<std::reference_wrapper<RC_ITEM>> aItems,
                             std::map<int, SEVERITY>& aSeverities,
-                            RC_ITEM* aPinMapSpecialCase = nullptr );
+                            RC_ITEM* aPinMapSpecialCase = nullptr, bool aOfferInfo = false );
 
     void ImportSettingsFrom( std::map<int, SEVERITY>& aSettings );
 
@@ -57,6 +58,9 @@ private:
 
     void checkReload();
 
+    /// The radio button of a severity choice for an error code, or nullptr.
+    wxRadioButton* buttonFor( int aErrorCode, SEVERITY aSeverity );
+
 private:
     std::map<int, SEVERITY>& m_severities;
 
@@ -65,6 +69,9 @@ private:
 
     /// For ERC settings; a pointer to ERC_ITEM::pinTableConflict
     RC_ITEM* m_pinMapSpecialCase;
+
+    /// The severities offered, in the order of their radio buttons.
+    std::vector<SEVERITY> m_choices;
 
     std::map<int, wxRadioButton*[4]> m_buttonMap;   // map from DRC error code to button group
 

@@ -187,6 +187,9 @@ protected:
     wxString getItemDescription( EDA_ITEM* aItem, int aIndex,
                                  UNITS_PROVIDER* aUnitsProvider ) const override;
 
+    /// "suggestion" for an info-rated better_erc suggestion, else the severity's name.
+    wxString getSeverityName( SEVERITY aSeverity ) const override;
+
 private:
     ERC_ITEM( int aErrorCode = 0, const wxString& aTitle = "", const wxString& aSettingsKey = "" )
     {
@@ -209,6 +212,7 @@ private:
     static ERC_ITEM bercError;
     static ERC_ITEM bercWarning;
     static ERC_ITEM bercSuggestion;
+    static ERC_ITEM bercInfo;
 #endif
     static ERC_ITEM heading_internal;
 

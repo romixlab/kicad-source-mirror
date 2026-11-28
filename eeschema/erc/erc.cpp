@@ -2361,7 +2361,8 @@ void ERC_TESTER::RunTests( DS_PROXY_VIEW_ITEM* aDrawingSheet, SCH_EDIT_FRAME* aE
 
 #ifdef KICAD_BERC
     if( m_settings.IsTestEnabled( ERCE_BERC_ERROR ) || m_settings.IsTestEnabled( ERCE_BERC_WARNING )
-        || m_settings.IsTestEnabled( ERCE_BERC_SUGGESTION ) )
+        || m_settings.IsTestEnabled( ERCE_BERC_SUGGESTION )
+        || m_settings.IsTestEnabled( ERCE_BERC_INFO ) )
     {
         if( aProgressReporter )
             aProgressReporter->AdvancePhase( _( "Running better_erc checks..." ) );

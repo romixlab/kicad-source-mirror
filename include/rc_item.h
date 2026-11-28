@@ -193,6 +193,12 @@ public:
 protected:
     static wxString getSeverityString( SEVERITY aSeverity );
 
+    /// The severity's name in reports; a subclass may name a kind within a severity.
+    virtual wxString getSeverityName( SEVERITY aSeverity ) const
+    {
+        return getSeverityString( aSeverity );
+    }
+
     /**
      * Resolve the description string used for an affected item in ShowReport and
      * GetJsonViolation.  Subclasses that need per-context formatting (e.g. ERC's

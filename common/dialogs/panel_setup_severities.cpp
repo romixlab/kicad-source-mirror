@@ -35,14 +35,25 @@
 PANEL_SETUP_SEVERITIES::PANEL_SETUP_SEVERITIES( wxWindow* aParentWindow,
                                                 std::vector<std::reference_wrapper<RC_ITEM>> aItems,
                                                 std::map<int, SEVERITY>& aSeverities,
-                                                RC_ITEM* aPinMapSpecialCase ) :
+                                                RC_ITEM* aPinMapSpecialCase, bool aOfferInfo ) :
         wxPanel( aParentWindow ),
         m_severities( aSeverities ),
         m_items( std::move( aItems ) ),
         m_pinMapSpecialCase( aPinMapSpecialCase )
 {
-    wxString          severities[]  = { _( "Error" ), _( "Warning" ), _( "Ignore" ) };
-    int               severityCount = sizeof( severities ) / sizeof( wxString );
+    std::vector<wxString> severities = { _( "Error" ), _( "Warning" ) };
+    m_choices = { RPT_SEVERITY_ERROR, RPT_SEVERITY_WARNING };
+
+    if( aOfferInfo )
+    {
+        severities.push_back( _( "Info" ) );
+        m_choices.push_back( RPT_SEVERITY_INFO );
+    }
+
+    severities.push_back( _( "Ignore" ) );
+    m_choices.push_back( RPT_SEVERITY_IGNORE );
+
+    int               severityCount = static_cast<int>( severities.size() );
     int               baseID        = 1000;
     wxBoxSizer*       panelSizer    = new wxBoxSizer( wxVERTICAL );
     wxScrolledWindow* scrollWin     = new wxScrolledWindow( this, wxID_ANY,
@@ -190,15 +201,10 @@ void PANEL_SETUP_SEVERITIES::ImportSettingsFrom( std::map<int, SEVERITY>& aSetti
     {
         int errorCode = item.GetErrorCode();
 
-        wxRadioButton* button = nullptr;
+        if( m_pinMapSpecialCase && errorCode == m_pinMapSpecialCase->GetErrorCode() )
+            continue;
 
-        switch( aSettings[ errorCode ] )
-        {
-        case RPT_SEVERITY_ERROR:   button = m_buttonMap[ errorCode ][0]; break;
-        case RPT_SEVERITY_WARNING: button = m_buttonMap[ errorCode ][1]; break;
-        case RPT_SEVERITY_IGNORE:  button = m_buttonMap[ errorCode ][2]; break;
-        default: break;
-        }
+        wxRadioButton* button = buttonFor( errorCode, aSettings[ errorCode ] );
 
         if( button )    // this entry must actually exist
             button->SetValue( true );
@@ -229,13 +235,8 @@ bool PANEL_SETUP_SEVERITIES::TransferDataToWindow()
         if( m_pinMapSpecialCase && errorCode == m_pinMapSpecialCase->GetErrorCode() )
             continue;
 
-        switch( m_severities[ errorCode ] )
-        {
-        case RPT_SEVERITY_ERROR:   m_buttonMap[ errorCode ][0]->SetValue( true ); break;
-        case RPT_SEVERITY_WARNING: m_buttonMap[ errorCode ][1]->SetValue( true ); break;
-        case RPT_SEVERITY_IGNORE:  m_buttonMap[ errorCode ][2]->SetValue( true ); break;
-        default:                                                                  break;
-        }
+        if( wxRadioButton* button = buttonFor( errorCode, m_severities[ errorCode ] ) )
+            button->SetValue( true );
     }
 
     if( m_pinMapSpecialCase )
@@ -265,12 +266,11 @@ bool PANEL_SETUP_SEVERITIES::TransferDataFromWindow()
 
         SEVERITY severity = RPT_SEVERITY_UNDEFINED;
 
-        if( m_buttonMap[ errorCode ][0]->GetValue() )
-            severity = RPT_SEVERITY_ERROR;
-        else if( m_buttonMap[ errorCode ][1]->GetValue() )
-            severity = RPT_SEVERITY_WARNING;
-        else if( m_buttonMap[ errorCode ][2]->GetValue() )
-            severity = RPT_SEVERITY_IGNORE;
+        for( size_t i = 0; i < m_choices.size(); ++i )
+        {
+            if( m_buttonMap[ errorCode ][i]->GetValue() )
+                severity = m_choices[i];
+        }
 
         m_severities[ errorCode ] = severity;
     }
@@ -289,4 +289,16 @@ bool PANEL_SETUP_SEVERITIES::TransferDataFromWindow()
     }
 
     return true;
+}
+
+
+wxRadioButton* PANEL_SETUP_SEVERITIES::buttonFor( int aErrorCode, SEVERITY aSeverity )
+{
+    for( size_t i = 0; i < m_choices.size(); ++i )
+    {
+        if( m_choices[i] == aSeverity )
+            return m_buttonMap[ aErrorCode ][i];
+    }
+
+    return nullptr;
 }

@@ -60,6 +60,7 @@ int bercCode( berc::Severity aSeverity )
     case berc::Severity::Error:      return ERCE_BERC_ERROR;
     case berc::Severity::Warning:    return ERCE_BERC_WARNING;
     case berc::Severity::Suggestion: return ERCE_BERC_SUGGESTION;
+    case berc::Severity::Info:       return ERCE_BERC_INFO;
     default:                         return 0;
     }
 }

@@ -57,6 +57,10 @@ ERC_ITEM ERC_ITEM::bercWarning( ERCE_BERC_WARNING,
 ERC_ITEM ERC_ITEM::bercSuggestion( ERCE_BERC_SUGGESTION,
         _HKI( "better_erc check rated suggestion" ),
         wxT( "berc_suggestion" ) );
+
+ERC_ITEM ERC_ITEM::bercInfo( ERCE_BERC_INFO,
+        _HKI( "better_erc check rated info" ),
+        wxT( "berc_info" ) );
 #endif
 
 ERC_ITEM ERC_ITEM::duplicateSheetName( ERCE_DUPLICATE_SHEET_NAME,
@@ -326,6 +330,7 @@ std::vector<std::reference_wrapper<RC_ITEM>> ERC_ITEM::allItemTypes(
                 ERC_ITEM::bercError,
                 ERC_ITEM::bercWarning,
                 ERC_ITEM::bercSuggestion,
+                ERC_ITEM::bercInfo,
 #endif
 
                 // ERC_ITEM types with no user-editable severities
@@ -398,6 +403,7 @@ std::shared_ptr<ERC_ITEM> ERC_ITEM::Create( int aErrorCode )
     case ERCE_BERC_ERROR:              return std::make_shared<ERC_ITEM>( bercError );
     case ERCE_BERC_WARNING:            return std::make_shared<ERC_ITEM>( bercWarning );
     case ERCE_BERC_SUGGESTION:         return std::make_shared<ERC_ITEM>( bercSuggestion );
+    case ERCE_BERC_INFO:               return std::make_shared<ERC_ITEM>( bercInfo );
 #endif
     case ERCE_UNSPECIFIED:
     default:
@@ -454,22 +460,26 @@ void ERC_TREE_MODEL::GetValue( wxVariant& aVariant, wxDataViewItem const& aItem,
     case RC_TREE_NODE::MARKER:
         if( marker )
         {
-            SEVERITY severity = ercItem->GetParent()->GetSeverity();
+            int  code = ercItem->GetErrorCode();
+            bool excluded = marker->GetSeverity() == RPT_SEVERITY_EXCLUSION;
 
-            if( severity == RPT_SEVERITY_EXCLUSION )
+            switch( ErcMarkerKind( code, schEditFrame->GetSeverity( code ) ) )
             {
-                if( schEditFrame->GetSeverity( ercItem->GetErrorCode() ) == RPT_SEVERITY_WARNING )
-                    msg = _( "Excluded warning: " );
-                else
-                    msg = _( "Excluded error: " );
-            }
-            else if( severity == RPT_SEVERITY_WARNING )
-            {
-                msg = _( "Warning: " );
-            }
-            else
-            {
-                msg = _( "Error: " );
+            case ERC_MARKER_KIND::WARNING:
+                msg = excluded ? _( "Excluded warning: " ) : _( "Warning: " );
+                break;
+
+            case ERC_MARKER_KIND::SUGGESTION:
+                msg = excluded ? _( "Excluded suggestion: " ) : _( "Suggestion: " );
+                break;
+
+            case ERC_MARKER_KIND::INFO:
+                msg = excluded ? _( "Excluded info: " ) : _( "Info: " );
+                break;
+
+            default:
+                msg = excluded ? _( "Excluded error: " ) : _( "Error: " );
+                break;
             }
         }
 
@@ -545,4 +555,13 @@ wxString ERC_ITEM::getItemDescription( EDA_ITEM* aItem, int aIndex,
     savedSheet.UpdateAllScreenReferences();
 
     return desc;
+}
+
+
+wxString ERC_ITEM::getSeverityName( SEVERITY aSeverity ) const
+{
+    if( ErcMarkerKind( m_errorCode, aSeverity ) == ERC_MARKER_KIND::SUGGESTION )
+        return wxS( "suggestion" );
+
+    return RC_ITEM::getSeverityName( aSeverity );
 }

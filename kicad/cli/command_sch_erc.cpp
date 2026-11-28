@@ -35,6 +35,7 @@
 #define ARG_SEVERITY_ERROR "--severity-error"
 #define ARG_SEVERITY_WARNING "--severity-warning"
 #define ARG_SEVERITY_EXCLUSIONS "--severity-exclusions"
+#define ARG_SEVERITY_INFO "--severity-info"
 #define ARG_EXIT_CODE_VIOLATIONS "--exit-code-violations"
 
 CLI::SCH_ERC_COMMAND::SCH_ERC_COMMAND() : COMMAND( "erc" )
@@ -69,6 +70,12 @@ CLI::SCH_ERC_COMMAND::SCH_ERC_COMMAND() : COMMAND( "erc" )
                                   "with the other severity arguments" ) ) )
             .flag();
 
+    m_argParser.add_argument( ARG_SEVERITY_INFO )
+            .help( UTF8STDSTR( _( "Report all ERC info level violations (better_erc suggestions "
+                                  "and info), this can be combined with the other severity "
+                                  "arguments" ) ) )
+            .flag();
+
     m_argParser.add_argument( ARG_SEVERITY_EXCLUSIONS )
             .help( UTF8STDSTR( _( "Report all excluded ERC violations, this can be combined "
                                   "with the other severity arguments" ) ) )
@@ -92,7 +99,8 @@ int CLI::SCH_ERC_COMMAND::doPerform( KIWAY& aKiway )
     int severity = 0;
     if( m_argParser.get<bool>( ARG_SEVERITY_ALL ) )
     {
-        severity = RPT_SEVERITY_ERROR | RPT_SEVERITY_WARNING | RPT_SEVERITY_EXCLUSION;
+        severity = RPT_SEVERITY_ERROR | RPT_SEVERITY_WARNING | RPT_SEVERITY_INFO
+                   | RPT_SEVERITY_EXCLUSION;
     }
 
     if( m_argParser.get<bool>( ARG_SEVERITY_ERROR ) )
@@ -103,6 +111,11 @@ int CLI::SCH_ERC_COMMAND::doPerform( KIWAY& aKiway )
     if( m_argParser.get<bool>( ARG_SEVERITY_WARNING ) )
     {
         severity |= RPT_SEVERITY_WARNING;
+    }
+
+    if( m_argParser.get<bool>( ARG_SEVERITY_INFO ) )
+    {
+        severity |= RPT_SEVERITY_INFO;
     }
 
     if( m_argParser.get<bool>( ARG_SEVERITY_EXCLUSIONS ) )

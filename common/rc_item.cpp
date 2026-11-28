@@ -108,7 +108,7 @@ wxString RC_ITEM::getSeverityString( SEVERITY aSeverity )
 wxString RC_ITEM::ShowReport( UNITS_PROVIDER* aUnitsProvider, SEVERITY aSeverity,
                               const std::map<KIID, EDA_ITEM*>& aItemMap ) const
 {
-    wxString severity = getSeverityString( aSeverity );
+    wxString severity = getSeverityName( aSeverity );
     bool     excluded = m_parent && m_parent->IsTreatedAsExcluded();
 
     if( excluded )
@@ -175,7 +175,7 @@ wxString RC_ITEM::ShowReport( UNITS_PROVIDER* aUnitsProvider, SEVERITY aSeverity
 void RC_ITEM::GetJsonViolation( RC_JSON::VIOLATION& aViolation, UNITS_PROVIDER* aUnitsProvider,
                                 SEVERITY aSeverity, const std::map<KIID, EDA_ITEM*>& aItemMap ) const
 {
-    aViolation.severity = getSeverityString( aSeverity );
+    aViolation.severity = getSeverityName( aSeverity );
     aViolation.description = GetErrorMessage( false );
     aViolation.type = GetSettingsKey();
 

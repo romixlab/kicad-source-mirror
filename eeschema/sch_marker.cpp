@@ -295,25 +295,13 @@ std::vector<int> SCH_MARKER::ViewGetLayers() const
         return {};
     }
 
-    std::vector<int> layers( 2 );
-
-    if( IsExcluded() )
+    if( !IsExcluded()
+        && Schematic()->ErcSettings().GetSeverity( m_rcItem->GetErrorCode() ) == RPT_SEVERITY_IGNORE )
     {
-        layers[0] = LAYER_ERC_EXCLUSION;
-    }
-    else
-    {
-        switch( Schematic()->ErcSettings().GetSeverity( m_rcItem->GetErrorCode() ) )
-        {
-        case SEVERITY::RPT_SEVERITY_IGNORE:  return {};
-        case SEVERITY::RPT_SEVERITY_WARNING: layers[0] = LAYER_ERC_WARN; break;
-        default:
-        case SEVERITY::RPT_SEVERITY_ERROR:   layers[0] = LAYER_ERC_ERR;  break;
-        }
+        return {};
     }
 
-    layers[1] = LAYER_SELECTION_SHADOWS;
-    return layers;
+    return { GetColorLayer(), LAYER_SELECTION_SHADOWS };
 }
 
 
@@ -324,12 +312,27 @@ SCH_LAYER_ID SCH_MARKER::GetColorLayer() const
 
     wxCHECK_MSG( Schematic(), LAYER_ERC_ERR, "No SCHEMATIC set for SCH_MARKER!" );
 
-    switch( Schematic()->ErcSettings().GetSeverity( m_rcItem->GetErrorCode() ) )
+    return KindLayer( GetKind() );
+}
+
+
+SCH_LAYER_ID SCH_MARKER::KindLayer( ERC_MARKER_KIND aKind )
+{
+    switch( aKind )
     {
     default:
-    case SEVERITY::RPT_SEVERITY_ERROR:   return LAYER_ERC_ERR;
-    case SEVERITY::RPT_SEVERITY_WARNING: return LAYER_ERC_WARN;
+    case ERC_MARKER_KIND::ERROR:      return LAYER_ERC_ERR;
+    case ERC_MARKER_KIND::WARNING:    return LAYER_ERC_WARN;
+    case ERC_MARKER_KIND::SUGGESTION: return LAYER_ERC_SUGGESTION;
+    case ERC_MARKER_KIND::INFO:       return LAYER_ERC_INFO;
+    case ERC_MARKER_KIND::EXCLUSION:  return LAYER_ERC_EXCLUSION;
     }
+}
+
+
+ERC_MARKER_KIND SCH_MARKER::GetKind() const
+{
+    return ErcMarkerKind( m_rcItem->GetErrorCode(), GetSeverity() );
 }
 
 

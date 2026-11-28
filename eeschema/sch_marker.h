@@ -26,6 +26,7 @@
 #define TYPE_SCH_MARKER_H_
 
 #include <erc/erc_item.h>
+#include <erc/erc_settings.h>
 #include <sch_item.h>
 #include <marker_base.h>
 
@@ -60,6 +61,12 @@ public:
     SCH_LAYER_ID GetColorLayer() const;
 
     SEVERITY GetSeverity() const override;
+
+    /// What the marker shows as: its severity, with an info-rated suggestion told apart.
+    ERC_MARKER_KIND GetKind() const;
+
+    /// The colour layer markers of a kind are drawn on.
+    static SCH_LAYER_ID KindLayer( ERC_MARKER_KIND aKind );
 
     void Plot( PLOTTER* aPlotter, bool aBackground, const SCH_PLOT_OPTS& aPlotOpts,
                int aUnit, int aBodyStyle, const VECTOR2I& aOffset, bool aDimmed ) override

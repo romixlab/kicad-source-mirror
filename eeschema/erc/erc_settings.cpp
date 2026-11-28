@@ -126,7 +126,8 @@ ERC_SETTINGS::ERC_SETTINGS( JSON_SETTINGS* aParent, const std::string& aPath ) :
 #ifdef KICAD_BERC
     m_ERCSeverities[ERCE_BERC_ERROR]              = RPT_SEVERITY_ERROR;
     m_ERCSeverities[ERCE_BERC_WARNING]            = RPT_SEVERITY_WARNING;
-    m_ERCSeverities[ERCE_BERC_SUGGESTION]         = RPT_SEVERITY_IGNORE;
+    m_ERCSeverities[ERCE_BERC_SUGGESTION]         = RPT_SEVERITY_INFO;
+    m_ERCSeverities[ERCE_BERC_INFO]               = RPT_SEVERITY_INFO;
 
     // Tests better_erc covers by default, with design-level rules: RAIL-5, WIRE-2, WIRE-14,
     // NAME-12 and WIRE-1.
@@ -412,15 +413,32 @@ SEVERITY SHEETLIST_ERC_ITEMS_PROVIDER::markerSeverity( SCH_MARKER* aMarker ) con
 }
 
 
-void SHEETLIST_ERC_ITEMS_PROVIDER::adjustCount( SEVERITY aSeverity, int aDelta )
+ERC_MARKER_KIND ErcMarkerKind( int aErrorCode, SEVERITY aSeverity )
 {
     switch( aSeverity )
     {
-    case RPT_SEVERITY_ERROR:     m_errorCount += aDelta;     break;
-    case RPT_SEVERITY_WARNING:   m_warningCount += aDelta;   break;
-    case RPT_SEVERITY_EXCLUSION: m_exclusionCount += aDelta; break;
-    default:                                                 break;
+    case RPT_SEVERITY_EXCLUSION: return ERC_MARKER_KIND::EXCLUSION;
+    case RPT_SEVERITY_WARNING:   return ERC_MARKER_KIND::WARNING;
+#ifdef KICAD_BERC
+    case RPT_SEVERITY_INFO:      return aErrorCode == ERCE_BERC_SUGGESTION ? ERC_MARKER_KIND::SUGGESTION
+                                                                           : ERC_MARKER_KIND::INFO;
+#else
+    case RPT_SEVERITY_INFO:      return ERC_MARKER_KIND::INFO;
+#endif
+    default:                     return ERC_MARKER_KIND::ERROR;
     }
+}
+
+
+void SHEETLIST_ERC_ITEMS_PROVIDER::adjustCount( SCH_MARKER* aMarker, int aDelta )
+{
+    SEVERITY severity = markerSeverity( aMarker );
+
+    if( severity == RPT_SEVERITY_IGNORE )
+        return;
+
+    m_kindCounts[static_cast<int>( ErcMarkerKind( aMarker->GetRCItem()->GetErrorCode(),
+                                                  severity ) )] += aDelta;
 }
 
 
@@ -429,16 +447,14 @@ void SHEETLIST_ERC_ITEMS_PROVIDER::SetSeverities( int aSeverities )
     m_severities = aSeverities;
 
     m_filteredMarkers.clear();
-    m_errorCount = 0;
-    m_warningCount = 0;
-    m_exclusionCount = 0;
+    m_kindCounts.fill( 0 );
 
     visitMarkers(
             [&]( SCH_MARKER* aMarker )
             {
                 SEVERITY severity = markerSeverity( aMarker );
 
-                adjustCount( severity, 1 );
+                adjustCount( aMarker, 1 );
 
                 if( severity & m_severities )
                     m_filteredMarkers.push_back( aMarker );
@@ -467,13 +483,16 @@ int SHEETLIST_ERC_ITEMS_PROVIDER::GetCount( int aSeverity ) const
     int count = 0;
 
     if( aSeverity & RPT_SEVERITY_ERROR )
-        count += m_errorCount;
+        count += GetKindCount( ERC_MARKER_KIND::ERROR );
 
     if( aSeverity & RPT_SEVERITY_WARNING )
-        count += m_warningCount;
+        count += GetKindCount( ERC_MARKER_KIND::WARNING );
+
+    if( aSeverity & RPT_SEVERITY_INFO )
+        count += GetKindCount( ERC_MARKER_KIND::SUGGESTION ) + GetKindCount( ERC_MARKER_KIND::INFO );
 
     if( aSeverity & RPT_SEVERITY_EXCLUSION )
-        count += m_exclusionCount;
+        count += GetKindCount( ERC_MARKER_KIND::EXCLUSION );
 
     return count;
 }
@@ -505,9 +524,9 @@ void SHEETLIST_ERC_ITEMS_PROVIDER::SetMarkerExcluded( SCH_MARKER* aMarker, bool 
         return;
     }
 
-    adjustCount( markerSeverity( aMarker ), -1 );
+    adjustCount( aMarker, -1 );
     aMarker->SetExcluded( aExcluded, aComment );
-    adjustCount( markerSeverity( aMarker ), 1 );
+    adjustCount( aMarker, 1 );
 }
 
 
@@ -516,7 +535,7 @@ void SHEETLIST_ERC_ITEMS_PROVIDER::DeleteItem( int aIndex, bool aDeep )
     SCH_MARKER* marker = m_filteredMarkers[ aIndex ];
     m_filteredMarkers.erase( m_filteredMarkers.begin() + aIndex );
 
-    adjustCount( markerSeverity( marker ), -1 );
+    adjustCount( marker, -1 );
 
     if( aDeep )
     {

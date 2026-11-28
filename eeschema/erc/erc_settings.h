@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #include <erc/erc_item.h>
 #include <pin_type.h>
 #include <settings/nested_settings.h>
@@ -94,8 +96,9 @@ enum ERCE_T
     ERCE_BERC_ERROR,                        ///< A better_erc check rated error.
     ERCE_BERC_WARNING,                      ///< A better_erc check rated warning.
     ERCE_BERC_SUGGESTION,                   ///< A better_erc check rated suggestion.
+    ERCE_BERC_INFO,                         ///< A better_erc check rated info.
 
-    ERCE_LAST = ERCE_BERC_SUGGESTION,
+    ERCE_LAST = ERCE_BERC_INFO,
 #else
     ERCE_LAST = ERCE_FIELD_NAME_WHITESPACE,
 #endif
@@ -247,6 +250,26 @@ private:
  * An implementation of the RC_ITEM_LIST interface which uses the global SHEETLIST
  * to fulfill the contract.
  */
+/**
+ * What an ERC marker shows as.  Info-rated better_erc suggestions are told apart from info by
+ * their error code, so a suggestion can have a colour and a counter of its own.
+ */
+enum class ERC_MARKER_KIND
+{
+    ERROR,
+    WARNING,
+    SUGGESTION,
+    INFO,
+    EXCLUSION
+};
+
+/// The number of marker kinds.
+constexpr int ERC_MARKER_KIND_COUNT = 5;
+
+/// The kind of a marker of the given error code at the given severity.
+ERC_MARKER_KIND ErcMarkerKind( int aErrorCode, SEVERITY aSeverity );
+
+
 class SHEETLIST_ERC_ITEMS_PROVIDER : public RC_ITEMS_PROVIDER
 {
 private:
@@ -254,17 +277,14 @@ private:
     int                      m_severities;
     std::vector<SCH_MARKER*> m_filteredMarkers;
 
-    int                      m_errorCount;
-    int                      m_warningCount;
-    int                      m_exclusionCount;
+    /// Markers of each kind, whether the filter shows them or not.
+    std::array<int, ERC_MARKER_KIND_COUNT> m_kindCounts;
 
 public:
     SHEETLIST_ERC_ITEMS_PROVIDER( SCHEMATIC* aSchematic ) :
             m_schematic( aSchematic ),
             m_severities( 0 ),
-            m_errorCount( 0 ),
-            m_warningCount( 0 ),
-            m_exclusionCount( 0 )
+            m_kindCounts{}
     { }
 
     // We own at least one list of raw pointers.  Don't let the compiler fill in copy c'tors that
@@ -277,6 +297,12 @@ public:
     int GetSeverities() const override;
 
     int GetCount( int aSeverity = -1 ) const override;
+
+    /// The number of markers of a kind, shown by the filter or not.
+    int GetKindCount( ERC_MARKER_KIND aKind ) const
+    {
+        return m_kindCounts[static_cast<int>( aKind )];
+    }
 
     std::shared_ptr<RC_ITEM> GetItem( int aIndex ) const override;
 
@@ -299,5 +325,5 @@ private:
 
     SEVERITY markerSeverity( SCH_MARKER* aMarker ) const;
 
-    void adjustCount( SEVERITY aSeverity, int aDelta );
+    void adjustCount( SCH_MARKER* aMarker, int aDelta );
 };
