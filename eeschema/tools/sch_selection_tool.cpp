@@ -1844,8 +1844,22 @@ void SCH_SELECTION_TOOL::GuessSelectionCandidates( SCH_COLLECTOR& collector, con
     EDA_ITEM* closest = nullptr;
     int       closestDist = INT_MAX / 4;
 
+    // A marker sits on top of what it points at: a click on it picks the marker, else a
+    // marker over a symbol or a pin could never be selected
     for( EDA_ITEM* item : collector )
     {
+        if( item->Type() == SCH_MARKER_T && exactHits.contains( item ) )
+        {
+            closest = item;
+            break;
+        }
+    }
+
+    for( EDA_ITEM* item : collector )
+    {
+        if( closest )
+            break;
+
         BOX2I bbox = item->GetBoundingBox();
         int   dist = INT_MAX / 4;
 
