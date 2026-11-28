@@ -177,7 +177,7 @@ int ERC_STATUS_PANEL::slotOf( SCH_MARKER* aMarker ) const
     int code = aMarker->GetRCItem()->GetErrorCode();
 
 #ifdef KICAD_BERC
-    if( code >= ERCE_BERC_ERROR && code <= ERCE_BERC_LAYOUT )
+    if( code >= ERCE_BERC_ERROR && code <= ERCE_BERC_STYLE )
     {
         ERC_MARKER_KIND kind = ErcMarkerKind( code, m_frame->Schematic().ErcSettings().GetSeverity( code ) );
 
@@ -241,7 +241,7 @@ void ERC_STATUS_PANEL::Recount()
         case ERC_MARKER_KIND::ERROR:      what = _( "better_erc errors" );                                break;
         case ERC_MARKER_KIND::WARNING:    what = _( "better_erc warnings" );                              break;
         case ERC_MARKER_KIND::SUGGESTION: what = _( "better_erc suggestions" );                           break;
-        case ERC_MARKER_KIND::LAYOUT:     what = _( "better_erc layout findings (how the drawing looks)" ); break;
+        case ERC_MARKER_KIND::STYLE:     what = _( "better_erc style findings (how the drawing looks)" ); break;
         default:                          what = _( "better_erc info notes" );                            break;
         }
 

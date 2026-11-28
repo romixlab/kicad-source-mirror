@@ -34,7 +34,7 @@ class ERC_STATUS_CHIP;
 
 /**
  * The ERC counters in the schematic editor's status bar: a coloured dot and a count for each of
- * better_erc's errors, warnings, suggestions, info and layout, in the colours of their markers, then
+ * better_erc's errors, warnings, suggestions, info and style, in the colours of their markers, then
  * one counter for KiCad's own checks; "Run ERC" in their place until ERC has run.  Clicking a counter
  * goes to the next marker of its kind, across sheets, and back to the first after the last;
  * right-clicking goes to the previous one.
@@ -56,7 +56,7 @@ private:
                                                               ERC_MARKER_KIND::WARNING,
                                                               ERC_MARKER_KIND::SUGGESTION,
                                                               ERC_MARKER_KIND::INFO,
-                                                              ERC_MARKER_KIND::LAYOUT };
+                                                              ERC_MARKER_KIND::STYLE };
 
     /// The counters: better_erc's by kind, then KiCad's own checks in one.
     static constexpr int SLOTS = KINDS.size() + 1;

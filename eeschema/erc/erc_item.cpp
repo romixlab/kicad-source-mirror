@@ -62,9 +62,9 @@ ERC_ITEM ERC_ITEM::bercInfo( ERCE_BERC_INFO,
         _HKI( "better_erc check rated info" ),
         wxT( "berc_info" ) );
 
-ERC_ITEM ERC_ITEM::bercLayout( ERCE_BERC_LAYOUT,
-        _HKI( "better_erc layout check (how the drawing looks)" ),
-        wxT( "berc_layout" ) );
+ERC_ITEM ERC_ITEM::bercStyle( ERCE_BERC_STYLE,
+        _HKI( "better_erc style check (how the drawing looks)" ),
+        wxT( "berc_style" ) );
 #endif
 
 ERC_ITEM ERC_ITEM::duplicateSheetName( ERCE_DUPLICATE_SHEET_NAME,
@@ -335,7 +335,7 @@ std::vector<std::reference_wrapper<RC_ITEM>> ERC_ITEM::allItemTypes(
                 ERC_ITEM::bercWarning,
                 ERC_ITEM::bercSuggestion,
                 ERC_ITEM::bercInfo,
-                ERC_ITEM::bercLayout,
+                ERC_ITEM::bercStyle,
 #endif
 
                 // ERC_ITEM types with no user-editable severities
@@ -409,7 +409,7 @@ std::shared_ptr<ERC_ITEM> ERC_ITEM::Create( int aErrorCode )
     case ERCE_BERC_WARNING:            return std::make_shared<ERC_ITEM>( bercWarning );
     case ERCE_BERC_SUGGESTION:         return std::make_shared<ERC_ITEM>( bercSuggestion );
     case ERCE_BERC_INFO:               return std::make_shared<ERC_ITEM>( bercInfo );
-    case ERCE_BERC_LAYOUT:             return std::make_shared<ERC_ITEM>( bercLayout );
+    case ERCE_BERC_STYLE:             return std::make_shared<ERC_ITEM>( bercStyle );
 #endif
     case ERCE_UNSPECIFIED:
     default:
@@ -490,8 +490,8 @@ void ERC_TREE_MODEL::GetValue( wxVariant& aVariant, wxDataViewItem const& aItem,
                 msg = excluded ? _( "Excluded info: " ) : _( "Info: " );
                 break;
 
-            case ERC_MARKER_KIND::LAYOUT:
-                msg = excluded ? _( "Excluded layout: " ) : _( "Layout: " );
+            case ERC_MARKER_KIND::STYLE:
+                msg = excluded ? _( "Excluded style: " ) : _( "Style: " );
                 break;
 
             default:
@@ -583,8 +583,8 @@ wxString ERC_ITEM::getSeverityName( SEVERITY aSeverity ) const
     if( ErcMarkerKind( m_errorCode, aSeverity ) == ERC_MARKER_KIND::SUGGESTION )
         return wxS( "suggestion" );
 
-    if( ErcMarkerKind( m_errorCode, aSeverity ) == ERC_MARKER_KIND::LAYOUT )
-        return wxS( "layout" );
+    if( ErcMarkerKind( m_errorCode, aSeverity ) == ERC_MARKER_KIND::STYLE )
+        return wxS( "style" );
 
     return RC_ITEM::getSeverityName( aSeverity );
 }

@@ -97,9 +97,9 @@ enum ERCE_T
     ERCE_BERC_WARNING,                      ///< A better_erc check rated warning.
     ERCE_BERC_SUGGESTION,                   ///< A better_erc check rated suggestion.
     ERCE_BERC_INFO,                         ///< A better_erc check rated info.
-    ERCE_BERC_LAYOUT,                       ///< A better_erc check of how the drawing looks.
+    ERCE_BERC_STYLE,                        ///< A better_erc check of how the drawing looks.
 
-    ERCE_LAST = ERCE_BERC_LAYOUT,
+    ERCE_LAST = ERCE_BERC_STYLE,
 #else
     ERCE_LAST = ERCE_FIELD_NAME_WHITESPACE,
 #endif
@@ -254,7 +254,7 @@ private:
 /**
  * What an ERC marker shows as.  Info-rated better_erc suggestions are told apart from info by
  * their error code, so a suggestion can have a colour and a counter of its own.  better_erc's
- * layout findings, about how the drawing looks, are a kind of their own at any severity.
+ * style findings, about how the drawing looks, are a kind of their own at any severity.
  */
 enum class ERC_MARKER_KIND
 {
@@ -262,7 +262,7 @@ enum class ERC_MARKER_KIND
     WARNING,
     SUGGESTION,
     INFO,
-    LAYOUT,
+    STYLE,
     EXCLUSION
 };
 
@@ -294,7 +294,7 @@ enum class ERC_SORT
 enum class ERC_GROUPING
 {
     NONE,       ///< A flat list
-    SEVERITY,   ///< Errors, Warnings, Suggestions, Info, Layout, Exclusions
+    SEVERITY,   ///< Errors, Warnings, Suggestions, Info, Style, Exclusions
     CATEGORY,   ///< better_erc's check category (DRAW, NET, I2C), KiCad's checks apart
     CHECK,      ///< better_erc's check id (DRAW-36), or KiCad's check title
     SHEET       ///< The sheet the marker is on

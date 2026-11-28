@@ -149,8 +149,8 @@ private:
     wxChoice*          m_sortChoice;
     wxCheckBox*        m_showSuggestions;
     NUMBER_BADGE*      m_suggestionsBadge;
-    wxCheckBox*        m_showLayout;
-    NUMBER_BADGE*      m_layoutBadge;
+    wxCheckBox*        m_showStyle;
+    NUMBER_BADGE*      m_styleBadge;
     wxCheckBox*        m_showInfo;
     NUMBER_BADGE*      m_infoBadge;
 
