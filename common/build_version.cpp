@@ -208,6 +208,10 @@ wxString GetVersionInfoData( const wxString& aTitle, bool aHtml, bool aBrief )
     if( !aBrief )
         aMsg << indent4 << GetKicadCurlVersion() << eol;
 
+#ifdef KICAD_BERC_VERSION
+    aMsg << indent4 << "better_erc " << KICAD_BERC_VERSION << eol;
+#endif
+
     aMsg << eol;
 
     wxString osDescription;

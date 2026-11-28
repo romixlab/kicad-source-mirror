@@ -35,7 +35,7 @@ add_subdirectory( io/pads )
 # If being built inside a git repository, the git tag and commit hash are used to create
 # a new version string instead. The user can supply an additional string to be appended
 # to the end inside the KICAD_VERSION_EXTRA variable
-set( KICAD_VERSION_EXTRA "" CACHE STRING
+set( KICAD_VERSION_EXTRA "vhrd" CACHE STRING
     "User defined configuration string to append to KiCad version." )
 
 # Generate version header file.

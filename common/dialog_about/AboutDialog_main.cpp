@@ -117,6 +117,14 @@ static void buildKicadAboutBanner( EDA_BASE_FRAME* aParent, ABOUT_APP_INFO& aInf
                       "creation of electronic schematics and printed circuit boards." )
                 << wxT( "</p>" );
 
+#ifdef KICAD_BERC_VERSION
+    description << wxT( "<p>" )
+                << wxString::Format( _( "VHRD build: KiCad with better_erc %s in the electrical "
+                                        "rules check." ),
+                                     wxS( KICAD_BERC_VERSION ) )
+                << wxT( "</p>" );
+#endif
+
     description << wxT( "</p>" );
 
     /* websites */

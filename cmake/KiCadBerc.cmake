@@ -30,7 +30,11 @@ else()
     set( _berc_dir "${better_erc_SOURCE_DIR}" )
 endif()
 
-message( STATUS "better_erc from ${_berc_dir}" )
+file( STRINGS "${_berc_dir}/Cargo.toml" _berc_version_line REGEX "^version = " LIMIT_COUNT 1 )
+string( REGEX REPLACE "^version = \"([^\"]+)\".*" "\\1" BERC_VERSION "${_berc_version_line}" )
+add_compile_definitions( KICAD_BERC_VERSION="${BERC_VERSION}" )
+
+message( STATUS "better_erc ${BERC_VERSION} from ${_berc_dir}" )
 
 corrosion_import_crate( MANIFEST_PATH "${_berc_dir}/Cargo.toml"
     CRATES better_erc_cxx
