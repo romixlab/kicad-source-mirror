@@ -90,11 +90,22 @@ wxString relativeToProject( const wxString& aFile, const wxString& aProjectDir )
 
 
 /// Where a violation's marker goes.
+/// Items a marker keeps besides its anchor; KiCad draws a line from the selected marker to each.
+constexpr size_t BERC_MARKER_ITEMS_MAX = 16;
+
+/// Where a marker goes, and the items on that sheet its finding names.
 struct ANCHOR
+{
+    const SCH_SHEET_PATH*        sheet = nullptr;
+    VECTOR2I                     pos;
+    std::vector<const SCH_ITEM*> items;
+};
+
+/// A subject found in the schematic: the item and the sheet it is on.
+struct PLACED
 {
     const SCH_SHEET_PATH* sheet = nullptr;
     const SCH_ITEM*       item = nullptr;
-    VECTOR2I              pos;
 };
 
 } // namespace
@@ -137,29 +148,17 @@ int ERC_TESTER::TestBetterErc()
     SCH_REFERENCE_LIST refs;
     m_sheetList.GetSymbols( refs, SYMBOL_FILTER_ALL );
 
-    int unplaced = 0;
-
-    auto anchorOf =
-            [&]( const berc::Violation& aViolation ) -> ANCHOR
+    // A part or pin subject resolves to its symbol or pin, a net subject to the net's driver.
+    auto placeSubject =
+            [&]( const berc::Subject& aSubject ) -> PLACED
             {
-                ANCHOR anchor;
+                wxString kind = fromRust( aSubject.kind );
+                wxString name = fromRust( aSubject.name );
 
-                for( const berc::Subject& subject : aViolation.subjects )
+                if( kind == wxS( "part" ) || kind == wxS( "pin" ) )
                 {
-                    wxString kind = fromRust( subject.kind );
-
-                    if( kind != wxS( "part" ) && kind != wxS( "pin" ) )
-                        continue;
-
-                    wxString name = fromRust( subject.name );
-                    wxString refdes = name;
-                    wxString pinNumber;
-
-                    if( kind == wxS( "pin" ) )
-                    {
-                        refdes = name.BeforeFirst( '.' );
-                        pinNumber = name.AfterFirst( '.' );
-                    }
+                    wxString refdes = kind == wxS( "pin" ) ? name.BeforeFirst( '.' ) : name;
+                    wxString pinNumber = kind == wxS( "pin" ) ? name.AfterFirst( '.' ) : wxString();
 
                     for( size_t i = 0; i < refs.GetCount(); ++i )
                     {
@@ -170,24 +169,80 @@ int ERC_TESTER::TestBetterErc()
 
                         SCH_SYMBOL* symbol = ref.GetSymbol();
 
-                        if( !pinNumber.IsEmpty() )
-                        {
-                            if( SCH_PIN* pin = symbol->GetPin( pinNumber ) )
-                            {
-                                anchor.sheet = &ref.GetSheetPath();
-                                anchor.item = pin;
-                                anchor.pos = pin->GetPosition();
-                                return anchor;
-                            }
+                        if( pinNumber.IsEmpty() )
+                            return { &ref.GetSheetPath(), symbol };
 
-                            continue;
-                        }
-
-                        anchor.sheet = &ref.GetSheetPath();
-                        anchor.item = symbol;
-                        anchor.pos = symbol->GetPosition();
-                        return anchor;
+                        if( SCH_PIN* pin = symbol->GetPin( pinNumber ) )
+                            return { &ref.GetSheetPath(), pin };
                     }
+                }
+                else if( kind == wxS( "net" ) )
+                {
+                    for( const auto& [key, subgraphs] : m_nets )
+                    {
+                        if( key.Name != name )
+                            continue;
+
+                        for( const CONNECTION_SUBGRAPH* subgraph : subgraphs )
+                        {
+                            if( const SCH_ITEM* driver = subgraph->GetDriver() )
+                                return { &subgraph->GetSheet(), driver };
+                        }
+                    }
+                }
+
+                return {};
+            };
+
+    int unplaced = 0;
+
+    // The marker sits on the first part or pin, else at the first location in a sheet, else on
+    // the first net's driver.  It keeps every named item on its own sheet.
+    auto anchorOf =
+            [&]( const berc::Violation& aViolation ) -> ANCHOR
+            {
+                std::vector<PLACED> placed;
+
+                for( const berc::Subject& subject : aViolation.subjects )
+                {
+                    if( PLACED p = placeSubject( subject ); p.item )
+                        placed.push_back( p );
+                }
+
+                auto isNet = []( const PLACED& aPlaced )
+                             {
+                                 return aPlaced.item->Type() != SCH_SYMBOL_T
+                                        && aPlaced.item->Type() != SCH_PIN_T;
+                             };
+
+                ANCHOR anchor;
+
+                // The anchor's own item goes first: KiCad takes the first item as the main one.
+                auto keepItemsOn =
+                        [&]( const SCH_SHEET_PATH& aSheet, const SCH_ITEM* aFirst )
+                        {
+                            if( aFirst )
+                                anchor.items.push_back( aFirst );
+
+                            for( const PLACED& p : placed )
+                            {
+                                if( *p.sheet == aSheet && p.item != aFirst
+                                    && anchor.items.size() < BERC_MARKER_ITEMS_MAX )
+                                {
+                                    anchor.items.push_back( p.item );
+                                }
+                            }
+                        };
+
+                for( const PLACED& p : placed )
+                {
+                    if( isNet( p ) )
+                        continue;
+
+                    anchor.sheet = p.sheet;
+                    anchor.pos = p.item->GetPosition();
+                    keepItemsOn( *p.sheet, p.item );
+                    return anchor;
                 }
 
                 for( const berc::Location& loc : aViolation.locations )
@@ -207,33 +262,17 @@ int ERC_TESTER::TestBetterErc()
                                                    schIUScale.mmToIU( loc.y_mm ) );
                         }
 
+                        keepItemsOn( path, nullptr );
                         return anchor;
                     }
                 }
 
-                for( const berc::Subject& subject : aViolation.subjects )
+                if( !placed.empty() )
                 {
-                    if( fromRust( subject.kind ) != wxS( "net" ) )
-                        continue;
-
-                    wxString name = fromRust( subject.name );
-
-                    for( const auto& [key, subgraphs] : m_nets )
-                    {
-                        if( key.Name != name || subgraphs.empty() )
-                            continue;
-
-                        for( const CONNECTION_SUBGRAPH* subgraph : subgraphs )
-                        {
-                            if( const SCH_ITEM* driver = subgraph->GetDriver() )
-                            {
-                                anchor.sheet = &subgraph->GetSheet();
-                                anchor.item = driver;
-                                anchor.pos = driver->GetPosition();
-                                return anchor;
-                            }
-                        }
-                    }
+                    anchor.sheet = placed.front().sheet;
+                    anchor.pos = placed.front().item->GetPosition();
+                    keepItemsOn( *anchor.sheet, placed.front().item );
+                    return anchor;
                 }
 
                 // Nothing on a sheet to point at (a board-wide finding): stack such markers down
@@ -252,8 +291,8 @@ int ERC_TESTER::TestBetterErc()
                 std::shared_ptr<ERC_ITEM> ercItem = ERC_ITEM::Create( aCode );
                 ercItem->SetErrorMessage( aMessage );
 
-                if( aAnchor.item )
-                    ercItem->SetItems( aAnchor.item );
+                for( const SCH_ITEM* item : aAnchor.items )
+                    ercItem->AddItem( const_cast<SCH_ITEM*>( item ) );
 
                 ercItem->SetSheetSpecificPath( *aAnchor.sheet );
                 ercItem->SetItemsSheetPaths( *aAnchor.sheet );
