@@ -738,6 +738,12 @@ if( NOT APPLE )
             CACHE PATH "Location of KiCad user-loaded plugins" )
     endif()
 
+    # An install outside the system prefix finds its own shared objects without LD_LIBRARY_PATH.
+    if( UNIX AND NOT APPLE AND NOT CMAKE_INSTALL_RPATH
+        AND NOT CMAKE_INSTALL_PREFIX STREQUAL "/usr" )
+        set( CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_PREFIX}/${KICAD_LIB}" )
+    endif()
+
     set( KICAD_DEMOS ${KICAD_DATA}/demos
         CACHE PATH "Location of KiCad demo files." )
     set( KICAD_TEMPLATE ${KICAD_LIBRARY_DATA}/template
