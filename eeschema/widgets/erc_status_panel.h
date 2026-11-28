@@ -25,14 +25,17 @@
 #include <erc/erc_settings.h>
 
 #include <wx/panel.h>
+#include <wx/stattext.h>
 
 class SCH_EDIT_FRAME;
+class SCH_MARKER;
 class ERC_STATUS_CHIP;
 
 
 /**
  * The ERC counters in the schematic editor's status bar: a coloured dot and a count for each of
- * errors, warnings, suggestions, info and layout, in the colours of their markers.  Clicking a counter
+ * better_erc's errors, warnings, suggestions, info and layout, in the colours of their markers, then
+ * one counter for KiCad's own checks; "Run ERC" in their place until ERC has run.  Clicking a counter
  * goes to the next marker of its kind, across sheets, and back to the first after the last;
  * right-clicking goes to the previous one.
  */
@@ -44,8 +47,8 @@ public:
     /// Count the markers again and show the counts in the current colour theme.
     void Recount();
 
-    /// Go to the marker of a kind \a aStep places (+1 next, -1 previous) from the last one gone to.
-    void GoTo( ERC_MARKER_KIND aKind, int aStep );
+    /// Go to the marker of a counter \a aStep places (+1 next, -1 previous) from the last one gone to.
+    void GoTo( int aSlot, int aStep );
 
 private:
     /// The kinds counted, left to right.
@@ -55,9 +58,17 @@ private:
                                                               ERC_MARKER_KIND::INFO,
                                                               ERC_MARKER_KIND::LAYOUT };
 
-    SCH_EDIT_FRAME*                     m_frame;
-    std::array<ERC_STATUS_CHIP*, 5>     m_chips;
+    /// The counters: better_erc's by kind, then KiCad's own checks in one.
+    static constexpr int SLOTS = KINDS.size() + 1;
+    static constexpr int KICAD_SLOT = KINDS.size();
 
-    /// The marker of each kind gone to last.
-    std::array<KIID, ERC_MARKER_KIND_COUNT> m_last;
+    /// The counter a marker counts in.
+    int slotOf( SCH_MARKER* aMarker ) const;
+
+    SCH_EDIT_FRAME*                     m_frame;
+    std::array<ERC_STATUS_CHIP*, SLOTS> m_chips;
+    wxStaticText*                       m_run;      ///< "Run ERC", shown until ERC has run
+
+    /// The marker of each counter gone to last.
+    std::array<KIID, SLOTS> m_last;
 };

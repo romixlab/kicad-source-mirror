@@ -854,6 +854,8 @@ void DIALOG_ERC::testErc()
                          m_parent->Kiway().KiFACE( KIWAY::FACE_CVPCB ), &m_parent->Prj(), this );
     }
 
+    m_parent->SetErcHasRun();
+
     // Update marker list:
     m_markerTreeModel->Update( m_markerProvider, getSeverities() );
 

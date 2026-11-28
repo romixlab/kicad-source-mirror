@@ -777,7 +777,11 @@ bool SCH_EDIT_FRAME::OpenProjectFiles( const std::vector<wxString>& aFileSet, in
 
     // Load any exclusions from the project file
     Schematic().ResolveERCExclusionsPostUpdate();
+    m_ercHasRun = false;
     UpdateErcStatus();
+
+    if( EESCHEMA_SETTINGS* cfg = eeconfig(); cfg && cfg->m_ERCDialog.run_on_open )
+        CallAfter( [this]() { RunErcQuietly(); } );
 
     initScreenZoom();
     SetSheetNumberAndCount();

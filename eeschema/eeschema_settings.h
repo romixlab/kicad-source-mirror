@@ -271,6 +271,7 @@ public:
         bool crossprobe;
         bool scroll_on_crossprobe;
         bool show_all_errors;
+        bool run_on_open;      ///< Run ERC once a schematic is opened, so the status bar counts are real
     };
 
     struct DIALOG_CHANGE_SYMBOLS

@@ -859,6 +859,13 @@ public:
     /// Count the ERC markers in the status bar again, once the current event is done.
     void UpdateErcStatus();
 
+    /// Run ERC without the dialog, as its Run button does; with the dialog open, run it there.
+    void RunErcQuietly();
+
+    /// Whether ERC has run on the schematic since it was opened, so its counts mean something.
+    bool ErcHasRun() const { return m_ercHasRun; }
+    void SetErcHasRun() { m_ercHasRun = true; }
+
     /// Go to an ERC marker on its sheet, highlight it and select it in an open ERC dialog.
     void FocusOnErcMarker( SCH_MARKER* aMarker, const SCH_SHEET_PATH& aSheet );
 
@@ -1086,6 +1093,7 @@ private:
     DIALOG_ERC*                 m_ercDialog;
     ERC_STATUS_PANEL*           m_ercStatus;            ///< The ERC counters in the status bar
     bool                        m_ercStatusPending;     ///< A recount is queued
+    bool                        m_ercHasRun;            ///< ERC ran since the schematic was opened
     DIALOG_BOOK_REPORTER*       m_diffSymbolDialog;
     HIERARCHY_PANE*             m_hierarchy;
     DIALOG_SYMBOL_FIELDS_TABLE* m_symbolFieldsTableDialog;

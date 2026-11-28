@@ -26,6 +26,7 @@
 #include <wx/dcclient.h>
 #include <wx/settings.h>
 #include <wx/sizer.h>
+#include <wx/stattext.h>
 
 #include <functional>
 
@@ -37,10 +38,11 @@
 class ERC_STATUS_CHIP : public wxPanel
 {
 public:
-    ERC_STATUS_CHIP( wxWindow* aParent, std::function<void( int )> aOnClick ) :
+    ERC_STATUS_CHIP( wxWindow* aParent, std::function<void( int )> aOnClick, const wxString& aLabel ) :
             wxPanel( aParent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                      wxTAB_TRAVERSAL | wxFULL_REPAINT_ON_RESIZE ),
             m_count( 0 ),
+            m_label( aLabel ),
             m_onClick( std::move( aOnClick ) )
     {
         SetCursor( wxCursor( wxCURSOR_HAND ) );
@@ -72,7 +74,11 @@ public:
     }
 
 private:
-    wxString text() const { return wxString::Format( wxS( "%d" ), m_count ); }
+    wxString text() const
+    {
+        return m_label.IsEmpty() ? wxString::Format( wxS( "%d" ), m_count )
+                                 : wxString::Format( wxS( "%s %d" ), m_label, m_count );
+    }
 
     void fitToText()
     {
@@ -80,7 +86,8 @@ private:
         dc.SetFont( GetParent()->GetFont() );
 
         // Room for four digits keeps the counters from shifting as counts change.
-        wxSize textSize = dc.GetTextExtent( wxS( "9999" ) );
+        wxSize textSize = dc.GetTextExtent( m_label.IsEmpty() ? wxString( wxS( "9999" ) )
+                                                              : m_label + wxS( " 9999" ) );
         textSize.IncTo( dc.GetTextExtent( text() ) );
         int    dot = dotSize( textSize.y );
 
@@ -117,6 +124,7 @@ private:
     }
 
     int                   m_count;
+    wxString              m_label;    ///< Shown before the count, for a counter of its own source
     wxColour              m_colour;
     std::function<void( int )> m_onClick;
 };
@@ -125,28 +133,63 @@ private:
 ERC_STATUS_PANEL::ERC_STATUS_PANEL( wxWindow* aParent, SCH_EDIT_FRAME* aFrame ) :
         wxPanel( aParent, wxID_ANY ),
         m_frame( aFrame ),
-        m_chips{}
+        m_chips{},
+        m_run( nullptr )
 {
     m_last.fill( niluuid );
     SetFont( aParent->GetFont() );
 
     wxBoxSizer* sizer = new wxBoxSizer( wxHORIZONTAL );
 
-    for( size_t i = 0; i < KINDS.size(); ++i )
+    for( int i = 0; i < SLOTS; ++i )
     {
-        ERC_MARKER_KIND kind = KINDS[i];
-
         m_chips[i] = new ERC_STATUS_CHIP( this,
-                                          [this, kind]( int aStep )
+                                          [this, i]( int aStep )
                                           {
-                                              GoTo( kind, aStep );
-                                          } );
+                                              GoTo( i, aStep );
+                                          },
+                                          i == KICAD_SLOT ? wxString( wxS( "KiCad" ) ) : wxString() );
 
-        sizer->Add( m_chips[i], 0, wxALIGN_CENTER_VERTICAL | ( i > 0 ? wxLEFT : 0 ), 8 );
+        // KiCad's own findings stand apart from better_erc's
+        sizer->Add( m_chips[i], 0, wxALIGN_CENTER_VERTICAL | ( i > 0 ? wxLEFT : 0 ),
+                    i == KICAD_SLOT ? 20 : 8 );
     }
+
+    // Before ERC has run the counts would read as a clean schematic: offer the run instead
+    m_run = new wxStaticText( this, wxID_ANY, _( "Run ERC" ) );
+    m_run->SetFont( GetFont().Underlined() );
+    m_run->SetCursor( wxCursor( wxCURSOR_HAND ) );
+    m_run->SetToolTip( _( "ERC has not run on this schematic yet; click to run it" ) );
+    m_run->Bind( wxEVT_LEFT_UP,
+                 [this]( wxMouseEvent& )
+                 {
+                     m_frame->RunErcQuietly();
+                 } );
+    sizer->Add( m_run, 0, wxALIGN_CENTER_VERTICAL );
 
     SetSizer( sizer );
     Recount();
+}
+
+
+int ERC_STATUS_PANEL::slotOf( SCH_MARKER* aMarker ) const
+{
+    int code = aMarker->GetRCItem()->GetErrorCode();
+
+#ifdef KICAD_BERC
+    if( code >= ERCE_BERC_ERROR && code <= ERCE_BERC_LAYOUT )
+    {
+        ERC_MARKER_KIND kind = ErcMarkerKind( code, m_frame->Schematic().ErcSettings().GetSeverity( code ) );
+
+        for( size_t i = 0; i < KINDS.size(); ++i )
+        {
+            if( KINDS[i] == kind )
+                return static_cast<int>( i );
+        }
+    }
+#endif
+
+    return KICAD_SLOT;
 }
 
 
@@ -155,63 +198,81 @@ void ERC_STATUS_PANEL::Recount()
     SHEETLIST_ERC_ITEMS_PROVIDER provider( &m_frame->Schematic() );
     provider.SetSeverities( RPT_SEVERITY_ERROR | RPT_SEVERITY_WARNING | RPT_SEVERITY_INFO );
 
-    COLOR_SETTINGS* colours = m_frame->GetColorSettings();
+    COLOR_SETTINGS*        colours = m_frame->GetColorSettings();
+    std::array<int, SLOTS> counts{};
+    ERC_MARKER_KIND        kicadWorst = ERC_MARKER_KIND::INFO;
+    int                    total = provider.GetCount();
+
+    for( int i = 0; i < total; ++i )
+    {
+        SCH_MARKER* marker = provider.GetMarker( i );
+        int         slot = slotOf( marker );
+
+        counts[slot]++;
+
+        if( slot == KICAD_SLOT )
+        {
+            int             code = marker->GetRCItem()->GetErrorCode();
+            ERC_MARKER_KIND kind = ErcMarkerKind( code, m_frame->Schematic().ErcSettings().GetSeverity( code ) );
+
+            if( kind == ERC_MARKER_KIND::ERROR || ( kind == ERC_MARKER_KIND::WARNING
+                                                    && kicadWorst != ERC_MARKER_KIND::ERROR ) )
+            {
+                kicadWorst = kind;
+            }
+        }
+    }
+
+    bool counted = m_frame->ErcHasRun() || total > 0;
+
+    m_run->Show( !counted );
+
+    for( ERC_STATUS_CHIP* chip : m_chips )
+        chip->Show( counted );
+
+    const wxString steps = _( "click for the next one, right-click for the previous" );
 
     for( size_t i = 0; i < KINDS.size(); ++i )
     {
-        ERC_MARKER_KIND kind = KINDS[i];
-        int             count = provider.GetKindCount( kind );
-        wxString        tip;
+        wxString what;
 
-        switch( kind )
+        switch( KINDS[i] )
         {
-        case ERC_MARKER_KIND::ERROR:
-            tip = wxString::Format( _( "%d ERC errors; click for the next one, "
-                                       "right-click for the previous" ),
-                                    count );
-            break;
-
-        case ERC_MARKER_KIND::WARNING:
-            tip = wxString::Format( _( "%d ERC warnings; click for the next one, "
-                                       "right-click for the previous" ),
-                                    count );
-            break;
-
-        case ERC_MARKER_KIND::SUGGESTION:
-            tip = wxString::Format( _( "%d ERC suggestions; click for the next one, "
-                                       "right-click for the previous" ),
-                                    count );
-            break;
-
-        case ERC_MARKER_KIND::LAYOUT:
-            tip = wxString::Format( _( "%d ERC layout findings (how the drawing looks); click for the "
-                                       "next one, right-click for the previous" ),
-                                    count );
-            break;
-
-        default:
-            tip = wxString::Format( _( "%d ERC info notes; click for the next one, "
-                                       "right-click for the previous" ),
-                                    count );
-            break;
+        case ERC_MARKER_KIND::ERROR:      what = _( "better_erc errors" );                                break;
+        case ERC_MARKER_KIND::WARNING:    what = _( "better_erc warnings" );                              break;
+        case ERC_MARKER_KIND::SUGGESTION: what = _( "better_erc suggestions" );                           break;
+        case ERC_MARKER_KIND::LAYOUT:     what = _( "better_erc layout findings (how the drawing looks)" ); break;
+        default:                          what = _( "better_erc info notes" );                            break;
         }
 
-        m_chips[i]->Set( count, colours->GetColor( SCH_MARKER::KindLayer( kind ) ), tip );
+        m_chips[i]->Set( counts[i], colours->GetColor( SCH_MARKER::KindLayer( KINDS[i] ) ),
+                         wxString::Format( wxS( "%d %s; %s" ), counts[i], what, steps ) );
     }
+
+    m_chips[KICAD_SLOT]->Set( counts[KICAD_SLOT], colours->GetColor( SCH_MARKER::KindLayer( kicadWorst ) ),
+                              wxString::Format( _( "%d findings of KiCad's own ERC; %s" ), counts[KICAD_SLOT],
+                                                steps ) );
 
     Layout();
     GetSizer()->SetSizeHints( this );
 }
 
 
-void ERC_STATUS_PANEL::GoTo( ERC_MARKER_KIND aKind, int aStep )
+void ERC_STATUS_PANEL::GoTo( int aSlot, int aStep )
 {
     SHEETLIST_ERC_ITEMS_PROVIDER provider( &m_frame->Schematic() );
-    provider.SetKinds( ErcKindBit( aKind ) );
     provider.SetSort( ERC_SORT::SHEET );
     provider.SetSeverities( RPT_SEVERITY_ERROR | RPT_SEVERITY_WARNING | RPT_SEVERITY_INFO );
 
-    int count = provider.GetCount();
+    std::vector<int> mine;
+
+    for( int i = 0; i < provider.GetCount(); ++i )
+    {
+        if( slotOf( provider.GetMarker( i ) ) == aSlot )
+            mine.push_back( i );
+    }
+
+    int count = static_cast<int>( mine.size() );
 
     if( count == 0 )
     {
@@ -219,21 +280,21 @@ void ERC_STATUS_PANEL::GoTo( ERC_MARKER_KIND aKind, int aStep )
         return;
     }
 
-    KIID& last = m_last[static_cast<int>( aKind )];
+    KIID& last = m_last[aSlot];
     // With none gone to yet, forward starts at the first and back at the last
     int   next = aStep > 0 ? 0 : count - 1;
 
     for( int i = 0; i < count; ++i )
     {
-        if( provider.GetMarker( i )->m_Uuid == last )
+        if( provider.GetMarker( mine[i] )->m_Uuid == last )
         {
             next = ( i + aStep + count ) % count;
             break;
         }
     }
 
-    SCH_MARKER*    marker = provider.GetMarker( next );
-    SCH_SHEET_PATH sheet = provider.GetSheet( next );
+    SCH_MARKER*    marker = provider.GetMarker( mine[next] );
+    SCH_SHEET_PATH sheet = provider.GetSheet( mine[next] );
 
     last = marker->m_Uuid;
     m_frame->FocusOnErcMarker( marker, sheet );

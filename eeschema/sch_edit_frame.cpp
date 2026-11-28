@@ -30,6 +30,10 @@
 #include <confirm.h>
 #include <connection_graph.h>
 #include <dialogs/dialog_erc.h>
+#include <erc/erc.h>
+#include <erc/erc_item.h>
+#include <eeschema_settings.h>
+#include <sch_reference_list.h>
 #include <dialogs/dialog_book_reporter.h>
 #include <dialogs/dialog_symbol_fields_table.h>
 #include <widgets/sch_design_block_pane.h>
@@ -167,6 +171,7 @@ SCH_EDIT_FRAME::SCH_EDIT_FRAME( KIWAY* aKiway, wxWindow* aParent ) :
         m_ercDialog( nullptr ),
         m_ercStatus( nullptr ),
         m_ercStatusPending( false ),
+        m_ercHasRun( false ),
         m_diffSymbolDialog( nullptr ),
         m_symbolFieldsTableDialog( nullptr ),
         m_netNavigator( nullptr ),
@@ -1416,6 +1421,59 @@ void SCH_EDIT_FRAME::UpdateErcStatus()
                 if( KISTATUSBAR* statusBar = dynamic_cast<KISTATUSBAR*>( GetStatusBar() ) )
                     statusBar->SetCustomControl( m_ercStatus );
             } );
+}
+
+
+void SCH_EDIT_FRAME::RunErcQuietly()
+{
+    if( m_isClosing )
+        return;
+
+    // The dialog keeps its own list of the markers: let it run and refill it
+    if( m_ercDialog )
+    {
+        GetToolManager()->RunAction( SCH_ACTIONS::runERC );
+        return;
+    }
+
+    wxBusyCursor busy;
+    SCHEMATIC*   sch = &Schematic();
+
+    sch->RecordERCExclusions();
+    GetToolManager()->RunAction( ACTIONS::selectionClear );
+    SCH_SCREENS( sch->Root() ).DeleteAllMarkers( MARKER_BASE::MARKER_ERC, true );
+
+    CheckAnnotate(
+            []( ERCE_T aType, const wxString& aMsg, SCH_REFERENCE* aItemA, SCH_REFERENCE* aItemB )
+            {
+                std::shared_ptr<ERC_ITEM> ercItem = ERC_ITEM::Create( aType );
+                ercItem->SetErrorMessage( aMsg );
+
+                if( aItemB )
+                    ercItem->SetItems( aItemA->GetSymbol(), aItemB->GetSymbol() );
+                else
+                    ercItem->SetItems( aItemA->GetSymbol() );
+
+                SCH_MARKER* marker = new SCH_MARKER( std::move( ercItem ), aItemA->GetSymbol()->GetPosition() );
+                aItemA->GetSheetPath().LastScreen()->Append( marker );
+            },
+            ANNOTATE_ALL, true, SYMBOL_FILTER_NON_POWER );
+
+    EESCHEMA_SETTINGS* cfg = eeconfig();
+    ERC_TESTER         tester( sch, cfg && cfg->m_ERCDialog.show_all_errors );
+
+    tester.RunTests( GetCanvas()->GetView()->GetDrawingSheet(), this, Kiway().KiFACE( KIWAY::FACE_CVPCB ),
+                     &Prj(), nullptr );
+
+    for( SCH_ITEM* marker : GetScreen()->Items().OfType( SCH_MARKER_T ) )
+    {
+        GetCanvas()->GetView()->Remove( marker );
+        GetCanvas()->GetView()->Add( marker );
+    }
+
+    m_ercHasRun = true;
+    UpdateErcStatus();
+    GetCanvas()->Refresh();
 }
 
 
