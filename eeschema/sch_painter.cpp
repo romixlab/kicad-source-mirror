@@ -3676,9 +3676,10 @@ void SCH_PAINTER::draw( const SCH_MARKER* aMarker, int aLayer )
     m_gal->DrawPolygon( polygon );
     m_gal->Restore();
 
-    // A selected marker points at what it refers to: a dashed line to each item, ending on a pin
-    // or around anything else.
-    if( !drawingShadows && aMarker->IsSelected() && !m_schSettings.IsPrinting() )
+    // A selected or highlighted marker (the ERC dialog highlights it) points at what it refers to:
+    // a dashed line to each item, ending in a circle on a pin or a box around anything else.
+    if( !drawingShadows && ( aMarker->IsSelected() || aMarker->IsBrightened() )
+        && !m_schSettings.IsPrinting() )
     {
         int width = m_schSettings.GetDefaultPenWidth();
 
