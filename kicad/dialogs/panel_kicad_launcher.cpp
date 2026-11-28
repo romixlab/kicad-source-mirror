@@ -26,12 +26,9 @@
 #include <tools/kicad_manager_actions.h>
 #include <tools/kicad_manager_control.h>
 #include <widgets/bitmap_button.h>
+#include <widgets/vhrd_wordmark.h>
 #include <wx/stattext.h>
 #include <wx/statbmp.h>
-#include <wx/filename.h>
-#include <wx/bmpbndl.h>
-#include <kiplatform/ui.h>
-#include <paths.h>
 
 #include "panel_kicad_launcher.h"
 
@@ -66,17 +63,15 @@ PANEL_KICAD_LAUNCHER::~PANEL_KICAD_LAUNCHER()
 
 void PANEL_KICAD_LAUNCHER::updateWordmark()
 {
-    wxString file = PATHS::GetStockDataPath() + wxS( "/vhrd/" )
-                    + ( KIPLATFORM::UI::IsDarkTheme() ? wxS( "wordmark-dark.svg" ) : wxS( "wordmark.svg" ) );
+    wxBitmapBundle wordmark = VhrdWordmark( 18 );
 
-    if( !wxFileName::FileExists( file ) )
+    if( !wordmark.IsOk() )
     {
         m_wordmark->Hide();
         return;
     }
 
-    // The SVG is about 157 x 17 points; shown 18 px high.
-    m_wordmark->SetBitmap( wxBitmapBundle::FromSVGFile( file, wxSize( 168, 18 ) ) );
+    m_wordmark->SetBitmap( wordmark );
     m_wordmark->Show();
     m_scrolledWindow->Layout();
 }

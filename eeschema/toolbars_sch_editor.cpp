@@ -49,12 +49,19 @@
 #include <toolbars_sch_editor.h>
 #include <wx/choice.h>
 #include <wx/stattext.h>
+#include <wx/statbmp.h>
+#include <widgets/vhrd_wordmark.h>
 
 
 ACTION_TOOLBAR_CONTROL SCH_ACTION_TOOLBAR_CONTROLS::currentVariant( "control.currentVariant",
                                                                     _( "Current variant" ),
                                                                     _( "Selects the current schematic variant" ),
                                                                     { FRAME_SCH } );
+
+ACTION_TOOLBAR_CONTROL SCH_ACTION_TOOLBAR_CONTROLS::vhrdWordmark( "control.vhrdWordmark",
+                                                                  _( "VHRD wordmark" ),
+                                                                  _( "The VHRD.TECH wordmark at the toolbar's right end" ),
+                                                                  { FRAME_SCH } );
 
 
 std::optional<TOOLBAR_CONFIGURATION> SCH_EDIT_TOOLBAR_SETTINGS::DefaultToolbarConfig( TOOLBAR_LOC aToolbar )
@@ -217,6 +224,8 @@ std::optional<TOOLBAR_CONFIGURATION> SCH_EDIT_TOOLBAR_SETTINGS::DefaultToolbarCo
         // TODO (ISM): Move this to individual actions for each script
         config.AppendControl( ACTION_TOOLBAR_CONTROLS::ipcScripting );
 
+        config.AppendControl( SCH_ACTION_TOOLBAR_CONTROLS::vhrdWordmark );
+
         break;
     }
 
@@ -273,6 +282,22 @@ void SCH_EDIT_FRAME::configureToolbars()
             };
 
     RegisterCustomToolbarControlFactory( ACTION_TOOLBAR_CONTROLS::ipcScripting, pluginControlFactory );
+
+    // The VHRD.TECH wordmark, pushed to the right end
+    auto wordmarkFactory =
+            []( ACTION_TOOLBAR* aToolbar )
+            {
+                wxBitmapBundle wordmark = VhrdWordmark( 16 );
+
+                if( !wordmark.IsOk() )
+                    return;
+
+                aToolbar->AddStretchSpacer();
+                aToolbar->Add( new wxStaticBitmap( aToolbar, wxID_ANY, wordmark ) );
+                aToolbar->AddSpacer( 8 );
+            };
+
+    RegisterCustomToolbarControlFactory( SCH_ACTION_TOOLBAR_CONTROLS::vhrdWordmark, wordmarkFactory );
 }
 
 
