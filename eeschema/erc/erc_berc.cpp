@@ -328,7 +328,9 @@ int ERC_TESTER::TestBetterErc()
         if( code == 0 || !m_settings.IsTestEnabled( code ) )
             continue;
 
-        wxString message = wxString::Format( wxS( "[%s] %s" ), fromRust( violation.check ),
+        // The short ID is what a person quotes to find the finding again (berc check --only '#id').
+        wxString message = wxString::Format( wxS( "[%s #%s] %s" ), fromRust( violation.check ),
+                                             fromRust( violation.short_id ),
                                              fromRust( violation.message ) );
 
         if( !violation.fix.empty() )
