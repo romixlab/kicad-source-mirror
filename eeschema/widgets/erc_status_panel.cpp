@@ -31,13 +31,13 @@
 
 
 /**
- * One counter: a dot in its kind's marker colour and the count beside it.  A click calls back;
- * at zero the dot is hollow and the count dimmed.
+ * One counter: a dot in its kind's marker colour and the count beside it.  A left click calls back
+ * with +1, a right click with -1; at zero the dot is hollow and the count dimmed.
  */
 class ERC_STATUS_CHIP : public wxPanel
 {
 public:
-    ERC_STATUS_CHIP( wxWindow* aParent, std::function<void()> aOnClick ) :
+    ERC_STATUS_CHIP( wxWindow* aParent, std::function<void( int )> aOnClick ) :
             wxPanel( aParent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                      wxTAB_TRAVERSAL | wxFULL_REPAINT_ON_RESIZE ),
             m_count( 0 ),
@@ -50,7 +50,13 @@ public:
               [this]( wxMouseEvent& )
               {
                   if( m_onClick )
-                      m_onClick();
+                      m_onClick( 1 );
+              } );
+        Bind( wxEVT_RIGHT_UP,
+              [this]( wxMouseEvent& )
+              {
+                  if( m_onClick )
+                      m_onClick( -1 );
               } );
 
         fitToText();
@@ -112,7 +118,7 @@ private:
 
     int                   m_count;
     wxColour              m_colour;
-    std::function<void()> m_onClick;
+    std::function<void( int )> m_onClick;
 };
 
 
@@ -131,9 +137,9 @@ ERC_STATUS_PANEL::ERC_STATUS_PANEL( wxWindow* aParent, SCH_EDIT_FRAME* aFrame ) 
         ERC_MARKER_KIND kind = KINDS[i];
 
         m_chips[i] = new ERC_STATUS_CHIP( this,
-                                          [this, kind]()
+                                          [this, kind]( int aStep )
                                           {
-                                              GoToNext( kind );
+                                              GoTo( kind, aStep );
                                           } );
 
         sizer->Add( m_chips[i], 0, wxALIGN_CENTER_VERTICAL | ( i > 0 ? wxLEFT : 0 ), 8 );
@@ -160,25 +166,33 @@ void ERC_STATUS_PANEL::Recount()
         switch( kind )
         {
         case ERC_MARKER_KIND::ERROR:
-            tip = wxString::Format( _( "%d ERC errors; click to go to the next one" ), count );
+            tip = wxString::Format( _( "%d ERC errors; click for the next one, "
+                                       "right-click for the previous" ),
+                                    count );
             break;
 
         case ERC_MARKER_KIND::WARNING:
-            tip = wxString::Format( _( "%d ERC warnings; click to go to the next one" ), count );
+            tip = wxString::Format( _( "%d ERC warnings; click for the next one, "
+                                       "right-click for the previous" ),
+                                    count );
             break;
 
         case ERC_MARKER_KIND::SUGGESTION:
-            tip = wxString::Format( _( "%d ERC suggestions; click to go to the next one" ), count );
+            tip = wxString::Format( _( "%d ERC suggestions; click for the next one, "
+                                       "right-click for the previous" ),
+                                    count );
             break;
 
         case ERC_MARKER_KIND::LAYOUT:
-            tip = wxString::Format( _( "%d ERC layout findings (how the drawing looks); click to "
-                                       "go to the next one" ),
+            tip = wxString::Format( _( "%d ERC layout findings (how the drawing looks); click for the "
+                                       "next one, right-click for the previous" ),
                                     count );
             break;
 
         default:
-            tip = wxString::Format( _( "%d ERC info notes; click to go to the next one" ), count );
+            tip = wxString::Format( _( "%d ERC info notes; click for the next one, "
+                                       "right-click for the previous" ),
+                                    count );
             break;
         }
 
@@ -190,7 +204,7 @@ void ERC_STATUS_PANEL::Recount()
 }
 
 
-void ERC_STATUS_PANEL::GoToNext( ERC_MARKER_KIND aKind )
+void ERC_STATUS_PANEL::GoTo( ERC_MARKER_KIND aKind, int aStep )
 {
     SHEETLIST_ERC_ITEMS_PROVIDER provider( &m_frame->Schematic() );
     provider.SetKinds( ErcKindBit( aKind ) );
@@ -206,13 +220,14 @@ void ERC_STATUS_PANEL::GoToNext( ERC_MARKER_KIND aKind )
     }
 
     KIID& last = m_last[static_cast<int>( aKind )];
-    int   next = 0;
+    // With none gone to yet, forward starts at the first and back at the last
+    int   next = aStep > 0 ? 0 : count - 1;
 
     for( int i = 0; i < count; ++i )
     {
         if( provider.GetMarker( i )->m_Uuid == last )
         {
-            next = ( i + 1 ) % count;
+            next = ( i + aStep + count ) % count;
             break;
         }
     }

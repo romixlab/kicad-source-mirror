@@ -33,7 +33,8 @@ class ERC_STATUS_CHIP;
 /**
  * The ERC counters in the schematic editor's status bar: a coloured dot and a count for each of
  * errors, warnings, suggestions, info and layout, in the colours of their markers.  Clicking a counter
- * goes to the next marker of its kind, across sheets, and back to the first after the last.
+ * goes to the next marker of its kind, across sheets, and back to the first after the last;
+ * right-clicking goes to the previous one.
  */
 class ERC_STATUS_PANEL : public wxPanel
 {
@@ -43,8 +44,8 @@ public:
     /// Count the markers again and show the counts in the current colour theme.
     void Recount();
 
-    /// Go to the marker of a kind after the last one gone to.
-    void GoToNext( ERC_MARKER_KIND aKind );
+    /// Go to the marker of a kind \a aStep places (+1 next, -1 previous) from the last one gone to.
+    void GoTo( ERC_MARKER_KIND aKind, int aStep );
 
 private:
     /// The kinds counted, left to right.
