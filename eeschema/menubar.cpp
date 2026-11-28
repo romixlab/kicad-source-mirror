@@ -223,6 +223,7 @@ void SCH_EDIT_FRAME::doReCreateMenuBar()
     viewMenu->Add( SCH_ACTIONS::toggleERCErrors,       ACTION_MENU::CHECK );
     viewMenu->Add( SCH_ACTIONS::toggleERCWarnings,     ACTION_MENU::CHECK );
     viewMenu->Add( SCH_ACTIONS::toggleERCExclusions,   ACTION_MENU::CHECK );
+    viewMenu->Add( SCH_ACTIONS::toggleERCMarkerSpin,   ACTION_MENU::CHECK );
     viewMenu->Add( SCH_ACTIONS::markSimExclusions,     ACTION_MENU::CHECK );
     viewMenu->Add( SCH_ACTIONS::toggleOPVoltages,      ACTION_MENU::CHECK );
     viewMenu->Add( SCH_ACTIONS::toggleOPCurrents,      ACTION_MENU::CHECK );

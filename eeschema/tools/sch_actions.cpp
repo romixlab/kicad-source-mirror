@@ -1310,6 +1310,13 @@ TOOL_ACTION SCH_ACTIONS::toggleERCExclusions( TOOL_ACTION_ARGS()
         .Tooltip( _( "Show markers for excluded electrical rules checker violations" ) )
         .ToolbarState( TOOLBAR_STATE::TOGGLE ) );
 
+TOOL_ACTION SCH_ACTIONS::toggleERCMarkerSpin( TOOL_ACTION_ARGS()
+        .Name( "eeschema.EditorControl.spinERCMarkers" )
+        .Scope( AS_GLOBAL )
+        .FriendlyName( _( "Spin ERC Markers" ) )
+        .Tooltip( _( "Turn electrical rules checker markers about their tip, so they are easy to find" ) )
+        .ToolbarState( TOOLBAR_STATE::TOGGLE ) );
+
 TOOL_ACTION SCH_ACTIONS::markSimExclusions( TOOL_ACTION_ARGS()
         .Name( "eeschema.EditorControl.markSimExclusions" )
         .Scope( AS_GLOBAL )

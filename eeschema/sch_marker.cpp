@@ -388,6 +388,19 @@ const BOX2I SCH_MARKER::ViewBBox() const
 {
     BOX2I bbox = GetBoundingBox();
 
+    // A spinning marker sweeps a circle about its tip.
+    int radius = 0;
+
+    for( const VECTOR2I& corner : { bbox.GetOrigin(), bbox.GetEnd(),
+                                    VECTOR2I( bbox.GetLeft(), bbox.GetBottom() ),
+                                    VECTOR2I( bbox.GetRight(), bbox.GetTop() ) } )
+    {
+        radius = std::max( radius, KiROUND( ( corner - GetPosition() ).EuclideanNorm() ) );
+    }
+
+    bbox.Merge( BOX2I( GetPosition() - VECTOR2I( radius, radius ),
+                       VECTOR2I( 2 * radius, 2 * radius ) ) );
+
     for( SCH_ITEM* item : GetItemsOnCurrentSheet() )
         bbox.Merge( item->GetBoundingBox() );
 

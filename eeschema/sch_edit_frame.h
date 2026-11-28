@@ -1048,6 +1048,9 @@ private:
     void StartCrossProbeFlash( const std::vector<SCH_ITEM*>& aItems );
     void OnCrossProbeFlashTimer( wxTimerEvent& aEvent );
 
+    /// Turn the shown sheet's ERC markers a step, or square them when spinning is off.
+    void onMarkerSpinTimer( wxTimerEvent& aEvent );
+
 private:
     // The schematic editor control class should be able to access some internal
     // functions of the editor frame.
@@ -1092,6 +1095,10 @@ private:
     int                         m_crossProbeFlashPhase = 0;
     std::vector<KIID>           m_crossProbeFlashItems;   ///< Items to flash
     bool                        m_crossProbeFlashing = false;
+
+    static constexpr int        MARKER_SPIN_TICK_MS = 40;    ///< One spin step, 25 per second
+    static constexpr int        MARKER_SPIN_TURN_MS = 2000;  ///< One whole turn
+    wxTimer                     m_markerSpinTimer;           ///< Turns ERC markers (spin_erc_markers)
     bool                        m_show_search;
     bool                        m_highlightedConnChanged;
 

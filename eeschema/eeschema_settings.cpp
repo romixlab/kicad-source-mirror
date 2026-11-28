@@ -219,6 +219,9 @@ EESCHEMA_SETTINGS::EESCHEMA_SETTINGS() :
     m_params.emplace_back( new PARAM<bool>( "appearance.show_erc_exclusions",
             &m_Appearance.show_erc_exclusions, false ) );
 
+    m_params.emplace_back( new PARAM<bool>( "appearance.spin_erc_markers",
+            &m_Appearance.spin_erc_markers, true ) );
+
     m_params.emplace_back( new PARAM<bool>( "appearance.mark_sim_exclusions",
             &m_Appearance.mark_sim_exclusions, true ) );
 

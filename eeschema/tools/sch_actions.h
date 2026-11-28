@@ -257,6 +257,7 @@ public:
     static TOOL_ACTION toggleERCWarnings;
     static TOOL_ACTION toggleERCErrors;
     static TOOL_ACTION toggleERCExclusions;
+    static TOOL_ACTION toggleERCMarkerSpin;
     static TOOL_ACTION markSimExclusions;
     static TOOL_ACTION toggleOPVoltages;
     static TOOL_ACTION toggleOPCurrents;

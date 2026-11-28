@@ -74,6 +74,7 @@ public:
         bool show_erc_warnings;
         bool show_erc_errors;
         bool show_erc_exclusions;
+        bool spin_erc_markers;   ///< VHRD build: turn ERC markers about their tip
         bool show_op_voltages;
         bool show_op_currents;
         bool show_pin_alt_icons;

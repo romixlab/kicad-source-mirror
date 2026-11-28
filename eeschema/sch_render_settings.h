@@ -90,6 +90,9 @@ public:
     bool   m_ShowPinNumbers;         // Force showing of pin numbers (normally symbol-specific)
     bool   m_ShowPinNames;           // Force showing of pin names (normally symbol-specific)
     bool   m_ShowPinAltIcons;
+
+    /// How far ERC markers are turned about their tip now; they spin while it changes.
+    EDA_ANGLE m_MarkerSpin = ANGLE_0;
     bool   m_ShowDisabled;
     bool   m_ShowGraphicsDisabled;
     bool   m_ShowConnectionPoints;

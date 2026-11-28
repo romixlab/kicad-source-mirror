@@ -188,6 +188,10 @@ SCH_EDIT_FRAME::SCH_EDIT_FRAME( KIWAY* aKiway, wxWindow* aParent ) :
     m_crossProbeFlashTimer.SetOwner( this );
     Bind( wxEVT_TIMER, &SCH_EDIT_FRAME::OnCrossProbeFlashTimer, this, m_crossProbeFlashTimer.GetId() );
 
+    m_markerSpinTimer.SetOwner( this );
+    Bind( wxEVT_TIMER, &SCH_EDIT_FRAME::onMarkerSpinTimer, this, m_markerSpinTimer.GetId() );
+    m_markerSpinTimer.Start( MARKER_SPIN_TICK_MS, wxTIMER_CONTINUOUS );
+
     // Give an icon
     wxIcon icon;
     wxIconBundle icon_bundle;
@@ -530,6 +534,44 @@ void SCH_EDIT_FRAME::StartCrossProbeFlash( const std::vector<SCH_ITEM*>& aItems 
 }
 
 
+void SCH_EDIT_FRAME::onMarkerSpinTimer( wxTimerEvent& aEvent )
+{
+    EESCHEMA_SETTINGS*   cfg = eeconfig();
+    SCH_RENDER_SETTINGS* rs = GetCanvas() ? GetRenderSettings() : nullptr;
+
+    if( !cfg || !rs || !GetScreen() )
+        return;
+
+    bool spin = cfg->m_Appearance.spin_erc_markers && IsShownOnScreen() && !IsIconized();
+
+    // Off and already square: nothing to repaint.
+    if( !spin && rs->m_MarkerSpin.IsZero() )
+        return;
+
+    if( spin )
+    {
+        rs->m_MarkerSpin += EDA_ANGLE( 360.0 * MARKER_SPIN_TICK_MS / MARKER_SPIN_TURN_MS,
+                                       DEGREES_T );
+        rs->m_MarkerSpin.Normalize();
+    }
+    else
+    {
+        rs->m_MarkerSpin = ANGLE_0;
+    }
+
+    bool any = false;
+
+    for( SCH_ITEM* item : GetScreen()->Items().OfType( SCH_MARKER_T ) )
+    {
+        GetCanvas()->GetView()->Update( item, KIGFX::REPAINT );
+        any = true;
+    }
+
+    if( any )
+        GetCanvas()->Refresh();
+}
+
+
 void SCH_EDIT_FRAME::OnCrossProbeFlashTimer( wxTimerEvent& aEvent )
 {
     wxLogTrace( traceCrossProbeFlash, "Timer(SCH) fired: phase=%d running=%d items=%zu", m_crossProbeFlashPhase,
@@ -593,6 +635,8 @@ void SCH_EDIT_FRAME::OnCrossProbeFlashTimer( wxTimerEvent& aEvent )
 
 SCH_EDIT_FRAME::~SCH_EDIT_FRAME()
 {
+    m_markerSpinTimer.Stop();
+
     // Ensure that teardowns without doCloseWindow are fully unregistered
     if( m_schematic )
         Kiway().LocalHistory().UnregisterSaver( m_schematic );
@@ -881,6 +925,13 @@ void SCH_EDIT_FRAME::setupUIConditions()
                 return cfg && cfg->m_Appearance.show_erc_exclusions;
             };
 
+    auto spinERCMarkersCond =
+            [this]( const SELECTION& )
+            {
+                EESCHEMA_SETTINGS* cfg = eeconfig();
+                return cfg && cfg->m_Appearance.spin_erc_markers;
+            };
+
     auto markSimExclusionsCond =
             [this]( const SELECTION& )
             {
@@ -948,6 +999,7 @@ void SCH_EDIT_FRAME::setupUIConditions()
     mgr->SetConditions( SCH_ACTIONS::toggleERCErrors,       CHECK( showERCErrorsCond ) );
     mgr->SetConditions( SCH_ACTIONS::toggleERCWarnings,     CHECK( showERCWarningsCond ) );
     mgr->SetConditions( SCH_ACTIONS::toggleERCExclusions,   CHECK( showERCExclusionsCond ) );
+    mgr->SetConditions( SCH_ACTIONS::toggleERCMarkerSpin,   CHECK( spinERCMarkersCond ) );
     mgr->SetConditions( SCH_ACTIONS::markSimExclusions,     CHECK( markSimExclusionsCond ) );
     mgr->SetConditions( SCH_ACTIONS::toggleOPVoltages,      CHECK( showOPVoltagesCond ) );
     mgr->SetConditions( SCH_ACTIONS::toggleOPCurrents,      CHECK( showOPCurrentsCond ) );

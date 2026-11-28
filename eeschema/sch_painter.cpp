@@ -3664,6 +3664,10 @@ void SCH_PAINTER::draw( const SCH_MARKER* aMarker, int aLayer )
 
     m_gal->Save();
     m_gal->Translate( aMarker->GetPosition() );
+
+    if( !m_schSettings.IsPrinting() && !m_schSettings.m_MarkerSpin.IsZero() )
+        m_gal->Rotate( m_schSettings.m_MarkerSpin.AsRadians() );
+
     m_gal->SetIsFill( !drawingShadows );
     m_gal->SetFillColor( color );
     m_gal->SetIsStroke( drawingShadows );
