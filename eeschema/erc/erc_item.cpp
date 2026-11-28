@@ -43,6 +43,22 @@ ERC_ITEM ERC_ITEM::heading_conflicts( 0, _HKI( "Conflicts" ), "" );
 ERC_ITEM ERC_ITEM::heading_misc( 0, _HKI( "Miscellaneous" ), "" );
 ERC_ITEM ERC_ITEM::heading_internal( 0, "", "" );
 
+#ifdef KICAD_BERC
+ERC_ITEM ERC_ITEM::heading_berc( 0, _HKI( "better_erc" ), "" );
+
+ERC_ITEM ERC_ITEM::bercError( ERCE_BERC_ERROR,
+        _HKI( "better_erc check rated error" ),
+        wxT( "berc_error" ) );
+
+ERC_ITEM ERC_ITEM::bercWarning( ERCE_BERC_WARNING,
+        _HKI( "better_erc check rated warning" ),
+        wxT( "berc_warning" ) );
+
+ERC_ITEM ERC_ITEM::bercSuggestion( ERCE_BERC_SUGGESTION,
+        _HKI( "better_erc check rated suggestion" ),
+        wxT( "berc_suggestion" ) );
+#endif
+
 ERC_ITEM ERC_ITEM::duplicateSheetName( ERCE_DUPLICATE_SHEET_NAME,
         _HKI( "Duplicate sheet names within a given sheet" ),
         wxT( "duplicate_sheet_names" ) );
@@ -305,6 +321,13 @@ std::vector<std::reference_wrapper<RC_ITEM>> ERC_ITEM::allItemTypes(
                 ERC_ITEM::missingBidiPin,
                 ERC_ITEM::missingPowerInputPin,
 
+#ifdef KICAD_BERC
+                ERC_ITEM::heading_berc,
+                ERC_ITEM::bercError,
+                ERC_ITEM::bercWarning,
+                ERC_ITEM::bercSuggestion,
+#endif
+
                 // ERC_ITEM types with no user-editable severities
                 // NOTE: this MUST be the last grouping in the list!
                 ERC_ITEM::heading_internal,
@@ -371,6 +394,11 @@ std::shared_ptr<ERC_ITEM> ERC_ITEM::Create( int aErrorCode )
     case ERCE_UNCONNECTED_WIRE_ENDPOINT: return std::make_shared<ERC_ITEM>( unconnectedWireEndpoint );
     case ERCE_STACKED_PIN_SYNTAX:      return std::make_shared<ERC_ITEM>( stackedPinName );
     case ERCE_FIELD_NAME_WHITESPACE:   return std::make_shared<ERC_ITEM>( fieldNameWhitespace );
+#ifdef KICAD_BERC
+    case ERCE_BERC_ERROR:              return std::make_shared<ERC_ITEM>( bercError );
+    case ERCE_BERC_WARNING:            return std::make_shared<ERC_ITEM>( bercWarning );
+    case ERCE_BERC_SUGGESTION:         return std::make_shared<ERC_ITEM>( bercSuggestion );
+#endif
     case ERCE_UNSPECIFIED:
     default:
         wxFAIL_MSG( wxS( "Unknown ERC error code" ) );

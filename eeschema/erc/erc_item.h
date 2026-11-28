@@ -204,6 +204,12 @@ private:
     static ERC_ITEM heading_connections;
     static ERC_ITEM heading_conflicts;
     static ERC_ITEM heading_misc;
+#ifdef KICAD_BERC
+    static ERC_ITEM heading_berc;
+    static ERC_ITEM bercError;
+    static ERC_ITEM bercWarning;
+    static ERC_ITEM bercSuggestion;
+#endif
     static ERC_ITEM heading_internal;
 
     static ERC_ITEM duplicateSheetName;

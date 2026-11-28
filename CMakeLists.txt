@@ -292,6 +292,10 @@ option( KICAD_IPC_API
     "Enable IPC API"
     ON )
 
+option( KICAD_BERC
+    "Run better_erc's checks as an ERC phase (needs a Rust toolchain)"
+    ON )
+
 option( KICAD_IDF_TOOLS
     "Build additional idf tools"
     ON )
@@ -333,6 +337,10 @@ add_compile_definitions( $<$<BOOL:${KICAD_UPDATE_CHECK}>:KICAD_UPDATE_CHECK> )
 
 if( KICAD_IPC_API )
     add_definitions( -DKICAD_IPC_API )
+endif()
+
+if( KICAD_BERC )
+    add_definitions( -DKICAD_BERC )
 endif()
 
 # Ensure DEBUG is defined for all platforms in Debug builds
@@ -1179,6 +1187,10 @@ endif()
 
 if( KICAD_IPC_API )
     find_package( nng REQUIRED )
+endif()
+
+if( KICAD_BERC )
+    include( KiCadBerc )
 endif()
 
 #================================================

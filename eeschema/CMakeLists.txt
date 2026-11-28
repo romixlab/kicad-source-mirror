@@ -500,6 +500,13 @@ if( KICAD_IPC_API )
     )
 endif()
 
+if( KICAD_BERC )
+    set( EESCHEMA_SRCS
+        ${EESCHEMA_SRCS}
+        erc/erc_berc.cpp
+    )
+endif()
+
 if( WIN32 )
     if( MINGW )
         # EESCHEMA_RESOURCES variable is set by the macro.
@@ -625,6 +632,10 @@ target_link_libraries( eeschema_kiface_objects
         common
         pads_common
         pcm )
+
+if( KICAD_BERC )
+    target_link_libraries( eeschema_kiface_objects PUBLIC berc_cxx )
+endif()
 
 # Since we're not using target_link_libraries, we need to explicitly
 # declare the dependency

@@ -90,8 +90,15 @@ enum ERCE_T
     ERCE_UNCONNECTED_WIRE_ENDPOINT,         ///< A label is connected to more than one wire.
     ERCE_STACKED_PIN_SYNTAX,                ///< Pin name resembles stacked pin notation.
     ERCE_FIELD_NAME_WHITESPACE,             ///< Field name has leading or trailing whitespace.
+#ifdef KICAD_BERC
+    ERCE_BERC_ERROR,                        ///< A better_erc check rated error.
+    ERCE_BERC_WARNING,                      ///< A better_erc check rated warning.
+    ERCE_BERC_SUGGESTION,                   ///< A better_erc check rated suggestion.
 
+    ERCE_LAST = ERCE_BERC_SUGGESTION,
+#else
     ERCE_LAST = ERCE_FIELD_NAME_WHITESPACE,
+#endif
 
     ERCE_DUPLICATE_PIN_ERROR,
     ERCE_PIN_TO_PIN_WARNING, // pin connected to an other pin: warning level

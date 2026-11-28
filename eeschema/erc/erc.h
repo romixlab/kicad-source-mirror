@@ -196,6 +196,14 @@ public:
      */
     int RunRuleAreaERC();
 
+#ifdef KICAD_BERC
+    /**
+     * Run better_erc's checks on the schematic, with unsaved sheets passed as text.
+     * @return the number of markers added
+     */
+    int TestBetterErc();
+#endif
+
     void RunTests( DS_PROXY_VIEW_ITEM* aDrawingSheet, SCH_EDIT_FRAME* aEditFrame,
                    KIFACE* aCvPcb, PROJECT* aProject, PROGRESS_REPORTER* aProgressReporter );
 
