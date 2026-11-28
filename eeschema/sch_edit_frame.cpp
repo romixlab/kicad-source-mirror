@@ -1432,6 +1432,15 @@ void SCH_EDIT_FRAME::FocusOnErcMarker( SCH_MARKER* aMarker, const SCH_SHEET_PATH
     }
 
     FocusOnItem( aMarker, false );
+
+    // Selected, its violation and #id show in the message panel: a marker on a symbol is hard
+    // to click.
+    if( SCH_SELECTION_TOOL* selTool = m_toolManager->GetTool<SCH_SELECTION_TOOL>() )
+    {
+        selTool->ClearSelection( true );
+        selTool->AddItemToSel( aMarker );
+    }
+
     RedrawScreen( aMarker->GetPosition(), false );
     GetCanvas()->Refresh();
 }

@@ -427,6 +427,9 @@ void SCH_MARKER::GetMsgPanelInfo( EDA_DRAW_FRAME* aFrame, std::vector<MSG_PANEL_
     case RPT_SEVERITY_ERROR:
         aList.emplace_back( _( "Severity" ), _( "Error" ) );
         break;
+    case RPT_SEVERITY_INFO:
+        aList.emplace_back( _( "Severity" ), _( "Info" ) );
+        break;
     default:
         break;
     }
