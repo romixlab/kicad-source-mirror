@@ -24,6 +24,7 @@
  * location, else on the root sheet.
  */
 
+#include <connection_graph.h>
 #include <erc/erc.h>
 #include <erc/erc_item.h>
 #include <erc/erc_settings.h>
@@ -43,6 +44,7 @@
 #include <berc_cxx/lib.h>
 
 #include <set>
+#include <vector>
 
 
 namespace
@@ -101,7 +103,7 @@ int ERC_TESTER::TestBetterErc()
         main = rootPath.LastScreen()->GetFileName();
 
     // Each sheet file with unsaved edits, once, as text.
-    rust::Vec<berc::EditedFile> edited;
+    std::vector<berc::EditedFile> edited;
     std::set<const SCH_SCREEN*> seen;
     SCH_IO_KICAD_SEXPR          io;
 
@@ -122,6 +124,8 @@ int ERC_TESTER::TestBetterErc()
 
     SCH_REFERENCE_LIST refs;
     m_sheetList.GetSymbols( refs, SYMBOL_FILTER_ALL );
+
+    int unplaced = 0;
 
     auto anchorOf =
             [&]( const berc::Violation& aViolation ) -> ANCHOR
@@ -195,7 +199,36 @@ int ERC_TESTER::TestBetterErc()
                     }
                 }
 
+                for( const berc::Subject& subject : aViolation.subjects )
+                {
+                    if( fromRust( subject.kind ) != wxS( "net" ) )
+                        continue;
+
+                    wxString name = fromRust( subject.name );
+
+                    for( const auto& [key, subgraphs] : m_nets )
+                    {
+                        if( key.Name != name || subgraphs.empty() )
+                            continue;
+
+                        for( const CONNECTION_SUBGRAPH* subgraph : subgraphs )
+                        {
+                            if( const SCH_ITEM* driver = subgraph->GetDriver() )
+                            {
+                                anchor.sheet = &subgraph->GetSheet();
+                                anchor.item = driver;
+                                anchor.pos = driver->GetPosition();
+                                return anchor;
+                            }
+                        }
+                    }
+                }
+
+                // Nothing on a sheet to point at (a board-wide finding): stack such markers down
+                // the root sheet's left edge.  Markers of one code at one position with no items
+                // would be listed only once.
                 anchor.sheet = &rootPath;
+                anchor.pos = VECTOR2I( 0, schIUScale.MilsToIU( 100 ) * unplaced++ );
                 return anchor;
             };
 
