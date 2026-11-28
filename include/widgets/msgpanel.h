@@ -108,6 +108,7 @@ public:
     void OnPaint( wxPaintEvent& aEvent );
     void OnDPIChanged( wxDPIChangedEvent& aEvent );
     void OnSize( wxSizeEvent& aEvent );
+    void OnMouseMotion( wxMouseEvent& aEvent );
     void EraseMsgBox();
 
     wxSize DoGetBestSize() const override;

@@ -40,6 +40,7 @@ BEGIN_EVENT_TABLE( EDA_MSG_PANEL, wxPanel )
     EVT_DPI_CHANGED( EDA_MSG_PANEL::OnDPIChanged )
     EVT_SIZE( EDA_MSG_PANEL::OnSize )
     EVT_PAINT( EDA_MSG_PANEL::OnPaint )
+    EVT_MOTION( EDA_MSG_PANEL::OnMouseMotion )
 END_EVENT_TABLE()
 
 
@@ -122,6 +123,46 @@ void EDA_MSG_PANEL::OnPaint( wxPaintEvent& aEvent )
 
     for( const MSG_PANEL_ITEM& item : m_Items )
         showItem( dc, item );
+
+    aEvent.Skip();
+}
+
+
+void EDA_MSG_PANEL::OnMouseMotion( wxMouseEvent& aEvent )
+{
+    // An item that runs past the right edge is cut off: its tooltip gives the whole text
+    wxString tip;
+    int      width = GetClientSize().x;
+
+    for( size_t i = 0; i < m_Items.size(); ++i )
+    {
+        const MSG_PANEL_ITEM& item = m_Items[i];
+        int                   end = i + 1 < m_Items.size() ? m_Items[i + 1].m_X : width;
+
+        if( aEvent.GetX() < item.m_X || aEvent.GetX() >= end )
+            continue;
+
+        int textEnd = item.m_X + std::max( GetTextExtent( item.m_UpperText ).x,
+                                           GetTextExtent( item.m_LowerText ).x );
+
+        if( textEnd > width )
+        {
+            tip = item.m_UpperText;
+
+            if( !item.m_LowerText.IsEmpty() )
+                tip += ( tip.IsEmpty() ? wxString() : wxString( wxT( "\n" ) ) ) + item.m_LowerText;
+        }
+
+        break;
+    }
+
+    if( tip != GetToolTipText() )
+    {
+        if( tip.IsEmpty() )
+            UnsetToolTip();
+        else
+            SetToolTip( tip );
+    }
 
     aEvent.Skip();
 }
