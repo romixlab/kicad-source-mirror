@@ -67,6 +67,12 @@ public:
     virtual std::shared_ptr<RC_ITEM> GetItem( int aIndex ) const = 0;
 
     /**
+     * The heading of the group the indexed item is listed under, or empty to list it ungrouped.
+     * The items of one group must be adjacent.
+     */
+    virtual wxString GetGroup( int aIndex ) const { return wxEmptyString; }
+
+    /**
      * Remove (and optionally deletes) the indexed item from the list.
      * @param aDeep If true, the source item should be deleted as well as its entry in the list.
      */
@@ -227,6 +233,7 @@ class RC_TREE_NODE
 public:
     enum NODE_TYPE
     {
+        GROUP,
         MARKER,
         MAIN_ITEM,
         AUX_ITEM,
@@ -254,7 +261,8 @@ public:
     RC_TREE_NODE& operator=( const RC_TREE_NODE& ) = delete;
 
     NODE_TYPE                  m_Type;
-    std::shared_ptr<RC_ITEM>   m_RcItem;
+    std::shared_ptr<RC_ITEM>   m_RcItem;     ///< nullptr for a GROUP
+    wxString                   m_Label;      ///< A GROUP's heading
 
     struct HANDLE
     {
@@ -345,6 +353,9 @@ public:
 
     void ValueChanged( RC_TREE_NODE* aNode );
 
+    /// A group's heading with the number of markers it holds.
+    static wxString GroupHeading( const RC_TREE_NODE* aGroup );
+
     void DeleteCurrentItem( bool aDeep );
 
     /**
@@ -367,6 +378,12 @@ protected:
      */
     void          clearTree();
 
+    /// The siblings of a node: its parent's children, or the top level.
+    std::vector<RC_TREE_NODE*>& siblingsOf( RC_TREE_NODE* aNode );
+
+    /// The MARKER node a node belongs to, or nullptr for a GROUP.
+    static RC_TREE_NODE* markerOf( RC_TREE_NODE* aNode );
+
     /**
      * Repopulate the node tree from \a aProvider.  Touches no wxWidgets state.
      */
@@ -384,6 +401,9 @@ protected:
     /// deque keeps existing handle addresses valid as more are appended.
     std::deque<RC_TREE_NODE::HANDLE>   m_handles;
     std::vector<RC_TREE_NODE*>         m_tree;              // I own this
+
+    /// The MARKER nodes in the provider's order, inside groups or not (not owned).
+    std::vector<RC_TREE_NODE*>         m_markerNodes;
 };
 
 #endif      // RC_ITEM_H

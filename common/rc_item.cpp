@@ -255,6 +255,7 @@ KIID RC_TREE_MODEL::ToUUID( wxDataViewItem aItem )
         case RC_TREE_NODE::AUX_ITEM:  return rc_item->GetAuxItemID();
         case RC_TREE_NODE::AUX_ITEM2: return rc_item->GetAuxItem2ID();
         case RC_TREE_NODE::AUX_ITEM3: return rc_item->GetAuxItem3ID();
+        case RC_TREE_NODE::GROUP:     break;
         }
     }
 
@@ -315,6 +316,22 @@ void RC_TREE_MODEL::clearTree()
     }
 
     m_tree.clear();
+    m_markerNodes.clear();
+}
+
+
+std::vector<RC_TREE_NODE*>& RC_TREE_MODEL::siblingsOf( RC_TREE_NODE* aNode )
+{
+    return aNode->m_Parent ? aNode->m_Parent->m_Children : m_tree;
+}
+
+
+RC_TREE_NODE* RC_TREE_MODEL::markerOf( RC_TREE_NODE* aNode )
+{
+    while( aNode && aNode->m_Type != RC_TREE_NODE::MARKER )
+        aNode = aNode->m_Type == RC_TREE_NODE::GROUP ? nullptr : aNode->m_Parent;
+
+    return aNode;
 }
 
 
@@ -342,12 +359,27 @@ void RC_TREE_MODEL::rebuildTree( std::shared_ptr<RC_ITEMS_PROVIDER> aProvider, i
     if( m_rcItemsProvider )
         count = std::min( 1000, m_rcItemsProvider->GetCount() );
 
+    RC_TREE_NODE* group = nullptr;
+
     for( int i = 0; i < count; ++i )
     {
         std::shared_ptr<RC_ITEM> rcItem = m_rcItemsProvider->GetItem( i );
+        wxString                 heading = m_rcItemsProvider->GetGroup( i );
 
-        m_tree.push_back( createNode( nullptr, rcItem, RC_TREE_NODE::MARKER ) );
-        RC_TREE_NODE* n = m_tree.back();
+        if( heading.IsEmpty() )
+        {
+            group = nullptr;
+        }
+        else if( !group || group->m_Label != heading )
+        {
+            group = createNode( nullptr, nullptr, RC_TREE_NODE::GROUP );
+            group->m_Label = heading;
+            m_tree.push_back( group );
+        }
+
+        RC_TREE_NODE* n = createNode( group, rcItem, RC_TREE_NODE::MARKER );
+        siblingsOf( n ).push_back( n );
+        m_markerNodes.push_back( n );
 
         if( rcItem->GetMainItemID() != niluuid )
             n->m_Children.push_back( createNode( n, rcItem, RC_TREE_NODE::MAIN_ITEM ) );
@@ -418,7 +450,7 @@ void RC_TREE_MODEL::rebuildModel( std::shared_ptr<RC_ITEMS_PROVIDER> aProvider, 
     // routines don't work), so we can only restore the scroll position based on a selection.
     if( selectedRcItem )
     {
-        for( RC_TREE_NODE* candidate : m_tree )
+        for( RC_TREE_NODE* candidate : m_markerNodes )
         {
             if( candidate->m_RcItem == selectedRcItem )
             {
@@ -440,7 +472,13 @@ void RC_TREE_MODEL::Update( std::shared_ptr<RC_ITEMS_PROVIDER> aProvider, int aS
 void RC_TREE_MODEL::ExpandAll()
 {
     for( RC_TREE_NODE* topLevelNode : m_tree )
-        m_view->Expand( ToItem( topLevelNode ) );
+    {
+        if( topLevelNode->m_Type == RC_TREE_NODE::GROUP )
+            m_view->Expand( ToItem( topLevelNode ) );
+    }
+
+    for( RC_TREE_NODE* markerNode : m_markerNodes )
+        m_view->Expand( ToItem( markerNode ) );
 }
 
 
@@ -454,7 +492,7 @@ bool RC_TREE_MODEL::IsContainer( wxDataViewItem const& aItem ) const
     if( node == nullptr )
         return false;
 
-    return node->m_Type == RC_TREE_NODE::MARKER;
+    return node->m_Type == RC_TREE_NODE::MARKER || node->m_Type == RC_TREE_NODE::GROUP;
 }
 
 
@@ -488,6 +526,12 @@ void RC_TREE_MODEL::GetValue( wxVariant& aVariant, wxDataViewItem const& aItem,
         return;
 
     const RC_TREE_NODE*            node = ToNode( aItem );
+
+    if( node && node->m_Type == RC_TREE_NODE::GROUP )
+    {
+        aVariant = GroupHeading( node );
+        return;
+    }
 
     if( !node || !node->m_RcItem )
         return;
@@ -549,6 +593,9 @@ void RC_TREE_MODEL::GetValue( wxVariant& aVariant, wxDataViewItem const& aItem,
             msg = marker->GetComment();
 
         break;
+
+    case RC_TREE_NODE::GROUP:
+        break;
     }
 
     if( item )
@@ -567,6 +614,12 @@ bool RC_TREE_MODEL::GetAttr( wxDataViewItem const&   aItem,
         return false;
 
     const RC_TREE_NODE* node = ToNode( aItem );
+
+    if( node && node->m_Type == RC_TREE_NODE::GROUP )
+    {
+        aAttr.SetBold( true );
+        return true;
+    }
 
     if( !node || !node->m_RcItem )
         return false;
@@ -604,8 +657,20 @@ bool RC_TREE_MODEL::GetAttr( wxDataViewItem const&   aItem,
 }
 
 
+wxString RC_TREE_MODEL::GroupHeading( const RC_TREE_NODE* aGroup )
+{
+    return wxString::Format( wxS( "%s (%zu)" ), aGroup->m_Label, aGroup->m_Children.size() );
+}
+
+
 void RC_TREE_MODEL::ValueChanged( RC_TREE_NODE* aNode )
 {
+    if( aNode->m_Type == RC_TREE_NODE::GROUP )
+    {
+        wxDataViewModel::ValueChanged( ToItem( aNode ), 0 );
+        return;
+    }
+
     if( aNode->m_Type != RC_TREE_NODE::MARKER )
     {
         ValueChanged( aNode->m_Parent );
@@ -680,6 +745,12 @@ void RC_TREE_MODEL::DeleteItems( bool aCurrentOnly, bool aIncludeExclusions, boo
     {
         for( RC_TREE_NODE* node : m_tree )
         {
+            if( node->m_Type == RC_TREE_NODE::GROUP && m_view->IsExpanded( ToItem( node ) ) )
+                expanded.push_back( ToItem( node ) );
+        }
+
+        for( RC_TREE_NODE* node : m_markerNodes )
+        {
             if( m_view->IsExpanded( ToItem( node ) ) )
                 expanded.push_back( ToItem( node ) );
         }
@@ -723,13 +794,15 @@ void RC_TREE_MODEL::DeleteItems( bool aCurrentOnly, bool aIncludeExclusions, boo
         if( excluded && !aIncludeExclusions )
             continue;
 
-        if( i < (int) m_tree.size() )   // Careful; tree is truncated for large datasets
+        if( i < (int) m_markerNodes.size() )   // Careful; tree is truncated for large datasets
         {
-            wxDataViewItem      markerItem = ToItem( m_tree[i] );
+            RC_TREE_NODE*       deletedNode = m_markerNodes[i];
+            RC_TREE_NODE*       group = deletedNode->m_Parent;
+            wxDataViewItem      markerItem = ToItem( deletedNode );
             wxDataViewItemArray childItems;
-            wxDataViewItem      parentItem = ToItem( m_tree[i]->m_Parent );
+            wxDataViewItem      parentItem = ToItem( group );
 
-            for( RC_TREE_NODE* child : m_tree[i]->m_Children )
+            for( RC_TREE_NODE* child : deletedNode->m_Children )
             {
                 childItems.push_back( ToItem( child ) );
                 retireNodeTree( child );
@@ -737,11 +810,24 @@ void RC_TREE_MODEL::DeleteItems( bool aCurrentOnly, bool aIncludeExclusions, boo
 
             ItemsDeleted( markerItem, childItems );
 
-            retireNodeTree( m_tree[i] );
-            RC_TREE_NODE* deletedNode = m_tree[i];
-            m_tree.erase( m_tree.begin() + i );
+            retireNodeTree( deletedNode );
+            std::erase( siblingsOf( deletedNode ), deletedNode );
+            m_markerNodes.erase( m_markerNodes.begin() + i );
             ItemDeleted( parentItem, markerItem );
             deleteNodeTree( deletedNode );
+
+            // An emptied group goes too; a group that keeps markers shows its new count.
+            if( group && group->m_Children.empty() )
+            {
+                retireNodeTree( group );
+                std::erase( m_tree, group );
+                ItemDeleted( wxDataViewItem(), parentItem );
+                deleteNodeTree( group );
+            }
+            else if( group )
+            {
+                wxDataViewModel::ValueChanged( parentItem, 0 );
+            }
         }
 
         // Only deep delete the current item here; others will be done by the caller, which
@@ -762,7 +848,7 @@ void RC_TREE_MODEL::DeleteItems( bool aCurrentOnly, bool aIncludeExclusions, boo
                 m_view->Expand( item );
         }
 
-        wxDataViewItem selItem = ToItem( m_tree[ lastGood ] );
+        wxDataViewItem selItem = ToItem( m_markerNodes[ lastGood ] );
         m_view->Select( selItem );
 
         // wxEVT_COMMAND_DATAVIEW_SELECTION_CHANGED doesn't get propogated from the Select()
@@ -781,10 +867,13 @@ void RC_TREE_MODEL::PrevMarker()
     RC_TREE_NODE* currentNode = ToNode( m_view->GetCurrentItem() );
     RC_TREE_NODE* prevMarker = nullptr;
 
-    while( currentNode && currentNode->m_Type != RC_TREE_NODE::MARKER )
-        currentNode = currentNode->m_Parent;
+    // A selected group counts as its first marker.
+    if( currentNode && currentNode->m_Type == RC_TREE_NODE::GROUP )
+        currentNode = currentNode->m_Children.empty() ? nullptr : currentNode->m_Children.front();
+    else
+        currentNode = markerOf( currentNode );
 
-    for( RC_TREE_NODE* candidate : m_tree )
+    for( RC_TREE_NODE* candidate : m_markerNodes )
     {
         if( candidate == currentNode )
             break;
@@ -800,14 +889,22 @@ void RC_TREE_MODEL::PrevMarker()
 void RC_TREE_MODEL::NextMarker()
 {
     RC_TREE_NODE* currentNode = ToNode( m_view->GetCurrentItem() );
-
-    while( currentNode && currentNode->m_Type != RC_TREE_NODE::MARKER )
-        currentNode = currentNode->m_Parent;
-
     RC_TREE_NODE* nextMarker = nullptr;
-    bool          trigger = currentNode == nullptr;
 
-    for( RC_TREE_NODE* candidate : m_tree )
+    // A selected group goes to its first marker.
+    if( currentNode && currentNode->m_Type == RC_TREE_NODE::GROUP )
+    {
+        if( !currentNode->m_Children.empty() )
+            m_view->Select( ToItem( currentNode->m_Children.front() ) );
+
+        return;
+    }
+
+    currentNode = markerOf( currentNode );
+
+    bool trigger = currentNode == nullptr;
+
+    for( RC_TREE_NODE* candidate : m_markerNodes )
     {
         if( candidate == currentNode )
         {
@@ -829,7 +926,7 @@ void RC_TREE_MODEL::SelectMarker( const MARKER_BASE* aMarker )
 {
     wxCHECK( !m_view->IsFrozen(), /* void */ );
 
-    for( RC_TREE_NODE* candidate : m_tree )
+    for( RC_TREE_NODE* candidate : m_markerNodes )
     {
         if( candidate->m_RcItem->GetParent() == aMarker )
         {
@@ -844,7 +941,7 @@ void RC_TREE_MODEL::CenterMarker( const MARKER_BASE* aMarker )
 {
     wxCHECK( !m_view->IsFrozen(), /* void */ );
 
-    for( RC_TREE_NODE* candidate : m_tree )
+    for( RC_TREE_NODE* candidate : m_markerNodes )
     {
         if( candidate->m_RcItem->GetParent() == aMarker )
         {

@@ -24,6 +24,7 @@
 #ifndef NUMBER_BADGE_H_
 #define NUMBER_BADGE_H_
 
+#include <gal/color4d.h>
 #include <widgets/ui_common.h>
 #include <wx/dcclient.h>
 #include <wx/panel.h>
@@ -59,6 +60,16 @@ public:
      * @param aSeverity is the new severity of the badge.
      */
     void UpdateNumber( int aNumber, SEVERITY aSeverity );
+
+    /**
+     * Update the number displayed on the badge, on a badge of the given colour.  The text is
+     * black or white, whichever reads better on it.
+     *
+     * @param aNumber is the new number to display; a negative number hides the badge.
+     * @param aColour is the colour of the badge.
+     * @param aShowZero shows zero on a green badge, else hides the badge at zero.
+     */
+    void UpdateNumber( int aNumber, const KIGFX::COLOR4D& aColour, bool aShowZero );
 
     /**
      * Set the maximum number to be shown on the badge. Any numbers greater than this

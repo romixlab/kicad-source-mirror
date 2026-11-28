@@ -27,6 +27,9 @@
 #include <sch_screen.h>
 #include <settings/json_settings_internals.h>
 #include <settings/parameters.h>
+#include <units_provider.h>
+
+#include <wx/tokenzr.h>
 
 
 const int ercSettingsSchemaVersion = 0;
@@ -361,12 +364,14 @@ struct CompareMarkers
 };
 
 
-void SHEETLIST_ERC_ITEMS_PROVIDER::visitMarkers( std::function<void( SCH_MARKER* )> aVisitor ) const
+void SHEETLIST_ERC_ITEMS_PROVIDER::visitMarkers(
+        std::function<void( SCH_MARKER*, size_t )> aVisitor ) const
 {
     std::set<SCH_SCREEN*> seenScreens;
 
-    for( const SCH_SHEET_PATH& sheet : m_schematic->BuildUnorderedSheetList() )
+    for( size_t sheetIndex = 0; sheetIndex < m_sheets.size(); ++sheetIndex )
     {
+        const SCH_SHEET_PATH& sheet = m_sheets[sheetIndex];
         bool firstTime = seenScreens.count( sheet.LastScreen() ) == 0;
 
         if( firstTime )
@@ -398,9 +403,119 @@ void SHEETLIST_ERC_ITEMS_PROVIDER::visitMarkers( std::function<void( SCH_MARKER*
             if( !firstTime && !ercItem->IsSheetSpecific() )
                 continue;
 
-            aVisitor( marker );
+            aVisitor( marker, sheetIndex );
         }
     }
+}
+
+
+namespace
+{
+
+/// Splits better_erc's tag off a message: `[DRAW-36 #2qt] label ...` gives DRAW-36 and the rest.
+bool splitBercTag( const wxString& aMessage, wxString& aCheck, wxString& aRest )
+{
+    if( !aMessage.StartsWith( wxS( "[" ) ) )
+        return false;
+
+    int close = aMessage.Find( ']' );
+    int hash = aMessage.Find( wxS( " #" ) );
+
+    if( close == wxNOT_FOUND || hash == wxNOT_FOUND || hash > close )
+        return false;
+
+    aCheck = aMessage.Mid( 1, hash - 1 );
+    aRest = aMessage.Mid( close + 1 ).Trim( false );
+    return aCheck.Contains( wxS( "-" ) );
+}
+
+
+wxString kindHeading( ERC_MARKER_KIND aKind )
+{
+    switch( aKind )
+    {
+    case ERC_MARKER_KIND::ERROR:      return _( "Errors" );
+    case ERC_MARKER_KIND::WARNING:    return _( "Warnings" );
+    case ERC_MARKER_KIND::SUGGESTION: return _( "Suggestions" );
+    case ERC_MARKER_KIND::INFO:       return _( "Info" );
+    case ERC_MARKER_KIND::EXCLUSION:  return _( "Exclusions" );
+    }
+
+    return wxEmptyString;
+}
+
+
+/// Three-way comparisons of list entries, negative when the first comes first.
+template <typename T>
+int compare( const T& a, const T& b )
+{
+    return a < b ? -1 : ( b < a ? 1 : 0 );
+}
+
+} // namespace
+
+
+void SHEETLIST_ERC_ITEMS_PROVIDER::SetFilterText( const wxString& aText )
+{
+    m_filterTerms.clear();
+
+    wxStringTokenizer tokenizer( aText.Lower(), wxS( " \t" ), wxTOKEN_STRTOK );
+
+    while( tokenizer.HasMoreTokens() )
+        m_filterTerms.push_back( tokenizer.GetNextToken() );
+}
+
+
+bool SHEETLIST_ERC_ITEMS_PROVIDER::matchesFilter( const ENTRY& aEntry ) const
+{
+    if( m_filterTerms.empty() )
+        return true;
+
+    std::shared_ptr<RC_ITEM> rcItem = aEntry.marker->GetRCItem();
+    UNITS_PROVIDER           units( schIUScale, EDA_UNITS::MM );
+
+    wxString text = rcItem->GetErrorMessage( true ) + wxS( "\n" ) + rcItem->GetErrorText( true )
+                    + wxS( "\n" ) + m_sheets[aEntry.sheet].PathHumanReadable();
+
+    for( const KIID& id : rcItem->GetIDs() )
+    {
+        if( id == niluuid )
+            continue;
+
+        if( SCH_ITEM* item = m_schematic->ResolveItem( id, nullptr, true ) )
+            text += wxS( "\n" ) + item->GetItemDescription( &units, false );
+    }
+
+    text.MakeLower();
+
+    for( const wxString& term : m_filterTerms )
+    {
+        if( !text.Contains( term ) )
+            return false;
+    }
+
+    return true;
+}
+
+
+wxString SHEETLIST_ERC_ITEMS_PROVIDER::groupOf( const ENTRY& aEntry ) const
+{
+    switch( m_grouping )
+    {
+    case ERC_GROUPING::NONE:     return wxEmptyString;
+    case ERC_GROUPING::SEVERITY: return kindHeading( aEntry.kind );
+    case ERC_GROUPING::CATEGORY: return aEntry.category.IsEmpty() ? _( "KiCad checks" ) : aEntry.category;
+    case ERC_GROUPING::CHECK:    return aEntry.check;
+    case ERC_GROUPING::SHEET:    return m_sheets[aEntry.sheet].PathHumanReadable();
+    }
+
+    return wxEmptyString;
+}
+
+
+wxString SHEETLIST_ERC_ITEMS_PROVIDER::GetGroup( int aIndex ) const
+{
+    return m_filtered[aIndex].group;
 }
 
 
@@ -446,25 +561,139 @@ void SHEETLIST_ERC_ITEMS_PROVIDER::SetSeverities( int aSeverities )
 {
     m_severities = aSeverities;
 
-    m_filteredMarkers.clear();
+    m_filtered.clear();
     m_kindCounts.fill( 0 );
+    m_sheets = m_schematic->BuildSheetListSortedByPageNumbers();
 
     visitMarkers(
-            [&]( SCH_MARKER* aMarker )
+            [&]( SCH_MARKER* aMarker, size_t aSheet )
             {
                 SEVERITY severity = markerSeverity( aMarker );
 
                 adjustCount( aMarker, 1 );
 
-                if( severity & m_severities )
-                    m_filteredMarkers.push_back( aMarker );
+                if( !( severity & m_severities ) )
+                    return;
+
+                std::shared_ptr<RC_ITEM> rcItem = aMarker->GetRCItem();
+
+                ENTRY entry;
+                entry.marker = aMarker;
+                entry.kind = ErcMarkerKind( rcItem->GetErrorCode(), severity );
+                entry.sheet = aSheet;
+
+                if( !( m_kinds & ErcKindBit( entry.kind ) ) || !matchesFilter( entry ) )
+                    return;
+
+                wxString message = rcItem->GetErrorMessage( true );
+
+                if( splitBercTag( message, entry.check, entry.message ) )
+                {
+                    entry.category = entry.check.BeforeLast( '-' );
+                    entry.check.AfterLast( '-' ).ToLong( &entry.checkNumber );
+                }
+                else
+                {
+                    entry.check = rcItem->GetErrorText( true );
+                    entry.message = message;
+                }
+
+                entry.group = groupOf( entry );
+                m_filtered.push_back( std::move( entry ) );
             } );
 
-    // Sort markers so that errors appear before warnings
-    std::stable_sort( m_filteredMarkers.begin(), m_filteredMarkers.end(),
-                      []( const SCH_MARKER* a, const SCH_MARKER* b )
+    auto byKind =
+            []( const ENTRY& a, const ENTRY& b )
+            {
+                return compare( static_cast<int>( a.kind ), static_cast<int>( b.kind ) );
+            };
+
+    auto bySheet =
+            []( const ENTRY& a, const ENTRY& b )
+            {
+                return compare( a.sheet, b.sheet );
+            };
+
+    auto byPosition =
+            []( const ENTRY& a, const ENTRY& b )
+            {
+                VECTOR2I pa = a.marker->GetPosition();
+                VECTOR2I pb = b.marker->GetPosition();
+                return compare( std::make_pair( pa.y, pa.x ), std::make_pair( pb.y, pb.x ) );
+            };
+
+    // KiCad's own checks come after better_erc's.
+    auto byCategory =
+            []( const ENTRY& a, const ENTRY& b )
+            {
+                if( int c = compare( a.category.IsEmpty(), b.category.IsEmpty() ) )
+                    return c;
+
+                return a.category.CmpNoCase( b.category );
+            };
+
+    auto byCheck =
+            [&]( const ENTRY& a, const ENTRY& b )
+            {
+                if( int c = byCategory( a, b ) )
+                    return c;
+
+                if( int c = compare( a.checkNumber, b.checkNumber ) )
+                    return c;
+
+                return a.check.CmpNoCase( b.check );
+            };
+
+    auto byMessage =
+            []( const ENTRY& a, const ENTRY& b )
+            {
+                return a.message.CmpNoCase( b.message );
+            };
+
+    auto byGroup =
+            [&]( const ENTRY& a, const ENTRY& b )
+            {
+                switch( m_grouping )
+                {
+                case ERC_GROUPING::NONE:     return 0;
+                case ERC_GROUPING::SEVERITY: return byKind( a, b );
+                case ERC_GROUPING::CATEGORY: return byCategory( a, b );
+                case ERC_GROUPING::CHECK:    return byCheck( a, b );
+                case ERC_GROUPING::SHEET:    return bySheet( a, b );
+                }
+
+                return 0;
+            };
+
+    auto bySort =
+            [&]( const ENTRY& a, const ENTRY& b )
+            {
+                int c = 0;
+
+                switch( m_sort )
+                {
+                case ERC_SORT::SEVERITY: c = byKind( a, b );    break;
+                case ERC_SORT::CHECK:    c = byCheck( a, b );   break;
+                case ERC_SORT::SHEET:    c = bySheet( a, b );   break;
+                case ERC_SORT::MESSAGE:  c = byMessage( a, b ); break;
+                }
+
+                if( c == 0 )
+                    c = bySheet( a, b );
+
+                if( c == 0 )
+                    c = byPosition( a, b );
+
+                return c;
+            };
+
+    std::stable_sort( m_filtered.begin(), m_filtered.end(),
+                      [&]( const ENTRY& a, const ENTRY& b )
                       {
-                          return a->GetSeverity() > b->GetSeverity();
+                          if( int c = byGroup( a, b ) )
+                              return c < 0;
+
+                          return bySort( a, b ) < 0;
                       } );
 }
 
@@ -478,7 +707,7 @@ int SHEETLIST_ERC_ITEMS_PROVIDER::GetSeverities() const
 int SHEETLIST_ERC_ITEMS_PROVIDER::GetCount( int aSeverity ) const
 {
     if( aSeverity < 0 )
-        return m_filteredMarkers.size();
+        return m_filtered.size();
 
     int count = 0;
 
@@ -500,7 +729,7 @@ int SHEETLIST_ERC_ITEMS_PROVIDER::GetCount( int aSeverity ) const
 
 std::shared_ptr<ERC_ITEM> SHEETLIST_ERC_ITEMS_PROVIDER::GetERCItem( int aIndex ) const
 {
-    SCH_MARKER* marker = m_filteredMarkers[ aIndex ];
+    SCH_MARKER* marker = m_filtered[ aIndex ].marker;
 
     return marker ? std::static_pointer_cast<ERC_ITEM>( marker->GetRCItem() ) : nullptr;
 }
@@ -532,8 +761,8 @@ void SHEETLIST_ERC_ITEMS_PROVIDER::SetMarkerExcluded( SCH_MARKER* aMarker, bool 
 
 void SHEETLIST_ERC_ITEMS_PROVIDER::DeleteItem( int aIndex, bool aDeep )
 {
-    SCH_MARKER* marker = m_filteredMarkers[ aIndex ];
-    m_filteredMarkers.erase( m_filteredMarkers.begin() + aIndex );
+    SCH_MARKER* marker = m_filtered[ aIndex ].marker;
+    m_filtered.erase( m_filtered.begin() + aIndex );
 
     adjustCount( marker, -1 );
 

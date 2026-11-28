@@ -97,6 +97,21 @@ void NUMBER_BADGE::UpdateNumber( int aNumber, SEVERITY aSeverity )
 }
 
 
+void NUMBER_BADGE::UpdateNumber( int aNumber, const KIGFX::COLOR4D& aColour, bool aShowZero )
+{
+    m_currentNumber = aNumber;
+    m_showBadge = aNumber > 0 || ( aNumber == 0 && aShowZero );
+
+    KIGFX::COLOR4D colour = aNumber == 0 ? KIGFX::COLOR4D( GREEN ) : aColour.WithAlpha( 1.0 );
+
+    m_badgeColour = colour.ToColour();
+    m_textColour = colour.GetBrightness() > 0.6 ? *wxBLACK : *wxWHITE;
+
+    computeSize();
+    Refresh();
+}
+
+
 void NUMBER_BADGE::SetMaximumNumber( int aMax )
 {
     m_maxNumber = aMax;

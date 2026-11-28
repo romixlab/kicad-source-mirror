@@ -23,6 +23,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA
  */
 
+#include <settings/color_settings.h>
 #include <settings/settings_manager.h>
 #include <advanced_config.h>
 #include <gestfich.h>
@@ -49,10 +50,12 @@
 #include <kiplatform/ui.h>
 #include <confirm.h>
 
+#include <wx/choice.h>
 #include <wx/ffile.h>
 #include <wx/filedlg.h>
 #include <wx/hyperlink.h>
 #include <wx/msgdlg.h>
+#include <wx/srchctrl.h>
 #include <sch_edit_tool.h>
 
 
@@ -80,6 +83,18 @@ static bool       g_lastERCRun = false;
 
 static std::vector<std::pair<wxString, int>> g_lastERCIgnored;
 
+/// How long the search waits after a key before it filters.
+static constexpr int SEARCH_DELAY_MS = 250;
+
+/// The grouping choices, in the order of the Group choice.
+static const ERC_GROUPING GROUPINGS[] = { ERC_GROUPING::NONE, ERC_GROUPING::SEVERITY,
+                                          ERC_GROUPING::CATEGORY, ERC_GROUPING::CHECK,
+                                          ERC_GROUPING::SHEET };
+
+/// The sort choices, in the order of the Sort choice.
+static const ERC_SORT SORTS[] = { ERC_SORT::SEVERITY, ERC_SORT::CHECK, ERC_SORT::SHEET,
+                                  ERC_SORT::MESSAGE };
+
 
 DIALOG_ERC::DIALOG_ERC( SCH_EDIT_FRAME* parent ) :
         DIALOG_ERC_BASE( parent ),
@@ -91,7 +106,15 @@ DIALOG_ERC::DIALOG_ERC( SCH_EDIT_FRAME* parent ) :
         m_centerMarkerOnIdle( nullptr ),
         m_crossprobe( true ),
         m_scroll_on_crossprobe( true ),
-        m_showAllErrors( false )
+        m_showAllErrors( false ),
+        m_searchCtrl( nullptr ),
+        m_groupChoice( nullptr ),
+        m_sortChoice( nullptr ),
+        m_showSuggestions( nullptr ),
+        m_suggestionsBadge( nullptr ),
+        m_showInfo( nullptr ),
+        m_infoBadge( nullptr ),
+        m_searchTimer( this )
 {
     m_currentSchematic = &parent->Schematic();
 
@@ -103,6 +126,9 @@ DIALOG_ERC::DIALOG_ERC( SCH_EDIT_FRAME* parent ) :
     m_messages->SetImmediateMode();
 
     m_markerProvider = std::make_shared<SHEETLIST_ERC_ITEMS_PROVIDER>( &m_parent->Schematic() );
+
+    buildViewControls();
+    applyViewOptions();
 
     m_markerTreeModel = new ERC_TREE_MODEL( parent, m_markerDataView );
     m_markerDataView->AssociateModel( m_markerTreeModel );
@@ -140,6 +166,8 @@ DIALOG_ERC::DIALOG_ERC( SCH_EDIT_FRAME* parent ) :
     m_errorsBadge->SetMaximumNumber( 999 );
     m_warningsBadge->SetMaximumNumber( 999 );
     m_exclusionsBadge->SetMaximumNumber( 999 );
+    m_suggestionsBadge->SetMaximumNumber( 999 );
+    m_infoBadge->SetMaximumNumber( 999 );
 
     UpdateAnnotationWarning();
 
@@ -228,10 +256,184 @@ int DIALOG_ERC::getSeverities()
     if( m_showWarnings->GetValue() )
         severities |= RPT_SEVERITY_WARNING;
 
+    if( m_showSuggestions->GetValue() || m_showInfo->GetValue() )
+        severities |= RPT_SEVERITY_INFO;
+
     if( m_showExclusions->GetValue() )
         severities |= RPT_SEVERITY_EXCLUSION;
 
     return severities;
+}
+
+
+int DIALOG_ERC::getKinds()
+{
+    int kinds = 0;
+
+    if( m_showErrors->GetValue() )
+        kinds |= ErcKindBit( ERC_MARKER_KIND::ERROR );
+
+    if( m_showWarnings->GetValue() )
+        kinds |= ErcKindBit( ERC_MARKER_KIND::WARNING );
+
+    if( m_showSuggestions->GetValue() )
+        kinds |= ErcKindBit( ERC_MARKER_KIND::SUGGESTION );
+
+    if( m_showInfo->GetValue() )
+        kinds |= ErcKindBit( ERC_MARKER_KIND::INFO );
+
+    if( m_showExclusions->GetValue() )
+        kinds |= ErcKindBit( ERC_MARKER_KIND::EXCLUSION );
+
+    return kinds;
+}
+
+
+bool DIALOG_ERC::listedBySeverity()
+{
+    return m_groupChoice->GetSelection() == 1 || m_sortChoice->GetSelection() == 0;
+}
+
+
+SHEETLIST_ERC_ITEMS_PROVIDER& DIALOG_ERC::ercProvider()
+{
+    return static_cast<SHEETLIST_ERC_ITEMS_PROVIDER&>( *m_markerProvider );
+}
+
+
+void DIALOG_ERC::buildViewControls()
+{
+    // A row above the list: search, then how the list is grouped and sorted.
+    wxBoxSizer* viewSizer = new wxBoxSizer( wxHORIZONTAL );
+
+    m_searchCtrl = new wxSearchCtrl( violationsPanel, wxID_ANY, wxEmptyString, wxDefaultPosition,
+                                     wxDefaultSize, wxTE_PROCESS_ENTER );
+    m_searchCtrl->ShowCancelButton( true );
+    m_searchCtrl->SetDescriptiveText( _( "Search messages, check IDs (DRAW-36, #2qt), items, sheets" ) );
+    m_searchCtrl->SetToolTip( _( "Shows the violations that contain every word typed, in their "
+                                 "message, check ID, short ID, items or sheet" ) );
+    viewSizer->Add( m_searchCtrl, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10 );
+
+    wxArrayString groupNames;
+    groupNames.Add( _( "None" ) );
+    groupNames.Add( _( "Severity" ) );
+    groupNames.Add( _( "Category" ) );
+    groupNames.Add( _( "Check" ) );
+    groupNames.Add( _( "Sheet" ) );
+
+    viewSizer->Add( new wxStaticText( violationsPanel, wxID_ANY, _( "Group by:" ) ), 0,
+                    wxALIGN_CENTER_VERTICAL | wxRIGHT, 5 );
+    m_groupChoice = new wxChoice( violationsPanel, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                                  groupNames );
+    m_groupChoice->SetSelection( 1 );
+    m_groupChoice->SetToolTip( _( "Category groups better_erc's checks by their prefix (DRAW, "
+                                  "NET, I2C); Check by their ID (DRAW-36)" ) );
+    viewSizer->Add( m_groupChoice, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10 );
+
+    wxArrayString sortNames;
+    sortNames.Add( _( "Severity" ) );
+    sortNames.Add( _( "Check" ) );
+    sortNames.Add( _( "Sheet" ) );
+    sortNames.Add( _( "Message" ) );
+
+    viewSizer->Add( new wxStaticText( violationsPanel, wxID_ANY, _( "Sort by:" ) ), 0,
+                    wxALIGN_CENTER_VERTICAL | wxRIGHT, 5 );
+    m_sortChoice = new wxChoice( violationsPanel, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                                 sortNames );
+    m_sortChoice->SetSelection( 0 );
+    viewSizer->Add( m_sortChoice, 0, wxALIGN_CENTER_VERTICAL );
+
+    violationsPanel->GetSizer()->Insert( 0, viewSizer, 0, wxEXPAND | wxALL, 5 );
+
+    // Suggestions and Info between Warnings and Exclusions.
+    wxSizer* severitySizer = m_showExclusions->GetContainingSizer();
+    size_t   index = 0;
+
+    for( wxSizerItem* item : severitySizer->GetChildren() )
+    {
+        if( item->GetWindow() == m_showExclusions )
+            break;
+
+        index++;
+    }
+
+    m_showSuggestions = new wxCheckBox( this, wxID_ANY, _( "Suggestions" ) );
+    m_showSuggestions->SetValue( true );
+    m_suggestionsBadge = new NUMBER_BADGE( this, wxID_ANY, wxDefaultPosition, wxDefaultSize, 0 );
+    m_showInfo = new wxCheckBox( this, wxID_ANY, _( "Info" ) );
+    m_showInfo->SetValue( true );
+    m_infoBadge = new NUMBER_BADGE( this, wxID_ANY, wxDefaultPosition, wxDefaultSize, 0 );
+
+    severitySizer->Insert( index++, m_showSuggestions, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT | wxLEFT, 5 );
+    severitySizer->Insert( index++, m_suggestionsBadge, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 25 );
+    severitySizer->Insert( index++, m_showInfo, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT | wxLEFT, 5 );
+    severitySizer->Insert( index++, m_infoBadge, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 25 );
+
+    // Two more checkboxes: tighter gaps keep the row within the dialog.
+    for( wxSizerItem* item : severitySizer->GetChildren() )
+    {
+        if( dynamic_cast<NUMBER_BADGE*>( item->GetWindow() ) )
+            item->SetBorder( 12 );
+        else if( item->IsSpacer() && item->GetMinSize().x > 20 )
+            item->SetMinSize( 10, 0 );
+    }
+
+    m_showSuggestions->Bind( wxEVT_CHECKBOX, &DIALOG_ERC::OnSeverity, this );
+    m_showInfo->Bind( wxEVT_CHECKBOX, &DIALOG_ERC::OnSeverity, this );
+
+    // A search text kept from last time would hide violations without a word said.
+    OptOut( m_searchCtrl );
+
+    m_searchCtrl->Bind( wxEVT_TEXT, &DIALOG_ERC::onSearchText, this );
+    m_searchCtrl->Bind( wxEVT_SEARCHCTRL_CANCEL_BTN,
+                        [this]( wxCommandEvent& )
+                        {
+                            m_searchCtrl->ChangeValue( wxEmptyString );
+                            m_searchTimer.Stop();
+                            UpdateData();
+                        } );
+    m_searchCtrl->Bind( wxEVT_TEXT_ENTER,
+                        [this]( wxCommandEvent& )
+                        {
+                            m_searchTimer.Stop();
+                            UpdateData();
+                        } );
+    m_groupChoice->Bind( wxEVT_CHOICE, &DIALOG_ERC::onViewChoice, this );
+    m_sortChoice->Bind( wxEVT_CHOICE, &DIALOG_ERC::onViewChoice, this );
+    Bind( wxEVT_TIMER, &DIALOG_ERC::onSearchTimer, this, m_searchTimer.GetId() );
+}
+
+
+void DIALOG_ERC::applyViewOptions()
+{
+    SHEETLIST_ERC_ITEMS_PROVIDER& provider = ercProvider();
+    int                           group = m_groupChoice->GetSelection();
+    int                           sort = m_sortChoice->GetSelection();
+
+    provider.SetKinds( getKinds() );
+    provider.SetFilterText( m_searchCtrl->GetValue() );
+    provider.SetGrouping( group >= 0 && group < (int) std::size( GROUPINGS ) ? GROUPINGS[group]
+                                                                             : ERC_GROUPING::NONE );
+    provider.SetSort( sort >= 0 && sort < (int) std::size( SORTS ) ? SORTS[sort]
+                                                                   : ERC_SORT::SEVERITY );
+}
+
+
+void DIALOG_ERC::onSearchText( wxCommandEvent& aEvent )
+{
+    m_searchTimer.StartOnce( SEARCH_DELAY_MS );
+}
+
+
+void DIALOG_ERC::onSearchTimer( wxTimerEvent& aEvent )
+{
+    UpdateData();
+}
+
+
+void DIALOG_ERC::onViewChoice( wxCommandEvent& aEvent )
+{
+    UpdateData();
 }
 
 
@@ -332,6 +534,7 @@ void DIALOG_ERC::Report( const wxString& aMessage )
 
 void DIALOG_ERC::UpdateData()
 {
+    applyViewOptions();
     m_markerTreeModel->Update( m_markerProvider, getSeverities() );
     updateDisplayedCounts();
 }
@@ -341,6 +544,8 @@ void DIALOG_ERC::updateDisplayedCounts()
 {
     int numErrors = 0;
     int numWarnings = 0;
+    int numSuggestions = 0;
+    int numInfo = 0;
     int numExcluded = 0;
 
     int numMarkers = 0;
@@ -348,9 +553,11 @@ void DIALOG_ERC::updateDisplayedCounts()
     if( m_markerProvider )
     {
         numMarkers += m_markerProvider->GetCount();
-        numErrors += m_markerProvider->GetCount( RPT_SEVERITY_ERROR );
-        numWarnings += m_markerProvider->GetCount( RPT_SEVERITY_WARNING );
-        numExcluded += m_markerProvider->GetCount( RPT_SEVERITY_EXCLUSION );
+        numErrors += ercProvider().GetKindCount( ERC_MARKER_KIND::ERROR );
+        numWarnings += ercProvider().GetKindCount( ERC_MARKER_KIND::WARNING );
+        numSuggestions += ercProvider().GetKindCount( ERC_MARKER_KIND::SUGGESTION );
+        numInfo += ercProvider().GetKindCount( ERC_MARKER_KIND::INFO );
+        numExcluded += ercProvider().GetKindCount( ERC_MARKER_KIND::EXCLUSION );
     }
 
     bool markersOverflowed = false;
@@ -392,8 +599,18 @@ void DIALOG_ERC::updateDisplayedCounts()
     if( !m_ercRun && numWarnings == 0 )
         numWarnings = -1;
 
-    m_errorsBadge->UpdateNumber( numErrors, RPT_SEVERITY_ERROR );
-    m_warningsBadge->UpdateNumber( numWarnings, RPT_SEVERITY_WARNING );
+    // The badges take the colours of the markers they count.
+    auto kindColour =
+            [&]( ERC_MARKER_KIND aKind )
+            {
+                return m_parent->GetColorSettings()->GetColor( SCH_MARKER::KindLayer( aKind ) );
+            };
+
+    m_errorsBadge->UpdateNumber( numErrors, kindColour( ERC_MARKER_KIND::ERROR ), true );
+    m_warningsBadge->UpdateNumber( numWarnings, kindColour( ERC_MARKER_KIND::WARNING ), true );
+    m_suggestionsBadge->UpdateNumber( numSuggestions, kindColour( ERC_MARKER_KIND::SUGGESTION ),
+                                      false );
+    m_infoBadge->UpdateNumber( numInfo, kindColour( ERC_MARKER_KIND::INFO ), false );
     m_exclusionsBadge->UpdateNumber( numExcluded, RPT_SEVERITY_EXCLUSION );
 }
 
@@ -691,6 +908,18 @@ void DIALOG_ERC::OnERCItemSelected( wxDataViewEvent& aEvent )
 
 void DIALOG_ERC::OnERCItemDClick( wxDataViewEvent& aEvent )
 {
+    const RC_TREE_NODE* activated = RC_TREE_MODEL::ToNode( aEvent.GetItem() );
+
+    if( activated && activated->m_Type == RC_TREE_NODE::GROUP )
+    {
+        if( m_markerDataView->IsExpanded( aEvent.GetItem() ) )
+            m_markerDataView->Collapse( aEvent.GetItem() );
+        else
+            m_markerDataView->Expand( aEvent.GetItem() );
+
+        return;
+    }
+
     if( aEvent.GetItem().IsOk() )
     {
         // turn control over to m_parent, hide this DIALOG_ERC window,
@@ -710,7 +939,7 @@ void DIALOG_ERC::OnERCItemRClick( wxDataViewEvent& aEvent )
     SCH_EDIT_TOOL*       editTool = toolMgr->GetTool<SCH_EDIT_TOOL>();
     RC_TREE_NODE*        node = RC_TREE_MODEL::ToNode( aEvent.GetItem() );
 
-    if( !node )
+    if( !node || !node->m_RcItem )
         return;
 
     ERC_SETTINGS& settings = m_parent->Schematic().ErcSettings();
@@ -719,11 +948,13 @@ void DIALOG_ERC::OnERCItemRClick( wxDataViewEvent& aEvent )
     wxString                 listName;
     wxMenu                   menu;
 
-    switch( settings.GetSeverity( rcItem->GetErrorCode() ) )
+    switch( ErcMarkerKind( rcItem->GetErrorCode(), settings.GetSeverity( rcItem->GetErrorCode() ) ) )
     {
-    case RPT_SEVERITY_ERROR:   listName = _( "errors" );      break;
-    case RPT_SEVERITY_WARNING: listName = _( "warnings" );    break;
-    default:                   listName = _( "appropriate" ); break;
+    case ERC_MARKER_KIND::ERROR:      listName = _( "errors" );      break;
+    case ERC_MARKER_KIND::WARNING:    listName = _( "warnings" );    break;
+    case ERC_MARKER_KIND::SUGGESTION: listName = _( "suggestions" ); break;
+    case ERC_MARKER_KIND::INFO:       listName = _( "info" );        break;
+    default:                          listName = _( "appropriate" ); break;
     }
 
     enum MENU_IDS
@@ -857,7 +1088,7 @@ void DIALOG_ERC::OnERCItemRClick( wxDataViewEvent& aEvent )
 
             // The restored severity may fall outside the current filter, so re-filter when it no
             // longer matches instead of leaving a stale node in the view.
-            if( getSeverities() & marker->GetSeverity() )
+            if( ( getSeverities() & marker->GetSeverity() ) && !listedBySeverity() )
                 static_cast<RC_TREE_MODEL*>( aEvent.GetModel() )->ValueChanged( node );
             else
                 static_cast<RC_TREE_MODEL*>( aEvent.GetModel() )->Update( m_markerProvider,
@@ -890,7 +1121,7 @@ void DIALOG_ERC::OnERCItemRClick( wxDataViewEvent& aEvent )
 
             // The marker survives as an exclusion, so when exclusions are hidden it must leave
             // the filtered view without being counted as deleted; a rebuild re-filters cleanly.
-            if( getSeverities() & RPT_SEVERITY_EXCLUSION )
+            if( ( getSeverities() & RPT_SEVERITY_EXCLUSION ) && !listedBySeverity() )
                 static_cast<RC_TREE_MODEL*>( aEvent.GetModel() )->ValueChanged( node );
             else
                 static_cast<RC_TREE_MODEL*>( aEvent.GetModel() )->Update( m_markerProvider,
@@ -998,6 +1229,7 @@ void DIALOG_ERC::OnIgnoredItemRClick( wxListEvent& event )
 
     menu.Append( RPT_SEVERITY_ERROR,   _( "Error" ),   wxEmptyString, wxITEM_RADIO );
     menu.Append( RPT_SEVERITY_WARNING, _( "Warning" ), wxEmptyString, wxITEM_RADIO );
+    menu.Append( RPT_SEVERITY_INFO,    _( "Info" ),    wxEmptyString, wxITEM_RADIO );
     menu.Append( RPT_SEVERITY_IGNORE,  _( "Ignore" ),  wxEmptyString, wxITEM_RADIO );
 
     menu.Check( settings.GetSeverity( errorCode ), true );
@@ -1097,7 +1329,7 @@ void DIALOG_ERC::ExcludeMarker( SCH_MARKER* aMarker )
     {
         // The marker survives as an exclusion, so when exclusions are hidden it must leave the
         // filtered view without being counted as deleted; a rebuild re-filters cleanly.
-        if( getSeverities() & RPT_SEVERITY_EXCLUSION )
+        if( ( getSeverities() & RPT_SEVERITY_EXCLUSION ) && !listedBySeverity() )
             m_markerTreeModel->ValueChanged( node );
         else
             m_markerTreeModel->Update( m_markerProvider, getSeverities() );
@@ -1121,6 +1353,8 @@ void DIALOG_ERC::OnSeverity( wxCommandEvent& aEvent )
     {
         m_showErrors->SetValue( true );
         m_showWarnings->SetValue( aEvent.IsChecked() );
+        m_showSuggestions->SetValue( aEvent.IsChecked() );
+        m_showInfo->SetValue( aEvent.IsChecked() );
         m_showExclusions->SetValue( aEvent.IsChecked() );
     }
 

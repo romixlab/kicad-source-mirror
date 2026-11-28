@@ -25,8 +25,10 @@
 #pragma once
 
 #include <wx/htmllbox.h>
+#include <wx/timer.h>
 
 #include <dialog_erc_base.h>
+#include <erc/erc_settings.h>
 #include <widgets/progress_reporter_base.h>
 
 
@@ -40,6 +42,8 @@ wxDECLARE_EVENT( EDA_EVT_CLOSE_ERC_DIALOG, wxCommandEvent );
 
 
 class SCH_MARKER;
+class wxChoice;
+class wxSearchCtrl;
 
 
 class DIALOG_ERC : public DIALOG_ERC_BASE, PROGRESS_REPORTER_BASE
@@ -72,6 +76,24 @@ public:
 
 private:
     int getSeverities();
+
+    /// The kinds the checkboxes show, as ErcKindBit()s.
+    int getKinds();
+
+    /// The search field, grouping and sort choices, and the suggestion and info checkboxes.
+    void buildViewControls();
+
+    /// Hand the search text, kinds, grouping and order to the marker provider.
+    void applyViewOptions();
+
+    void onSearchText( wxCommandEvent& aEvent );
+    void onSearchTimer( wxTimerEvent& aEvent );
+    void onViewChoice( wxCommandEvent& aEvent );
+
+    SHEETLIST_ERC_ITEMS_PROVIDER& ercProvider();
+
+    /// Whether the list is grouped or sorted by severity, so an exclusion moves its row.
+    bool listedBySeverity();
 
     // from DIALOG_ERC_BASE:
     void OnMenu( wxCommandEvent& aEvent ) override;
@@ -121,4 +143,15 @@ private:
     bool               m_crossprobe;
     bool               m_scroll_on_crossprobe;
     bool               m_showAllErrors;
+
+    wxSearchCtrl*      m_searchCtrl;
+    wxChoice*          m_groupChoice;
+    wxChoice*          m_sortChoice;
+    wxCheckBox*        m_showSuggestions;
+    NUMBER_BADGE*      m_suggestionsBadge;
+    wxCheckBox*        m_showInfo;
+    NUMBER_BADGE*      m_infoBadge;
+
+    /// Filters a moment after the last key, not on every key.
+    wxTimer            m_searchTimer;
 };

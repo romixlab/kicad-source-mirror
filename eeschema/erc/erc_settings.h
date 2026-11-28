@@ -269,22 +269,72 @@ constexpr int ERC_MARKER_KIND_COUNT = 5;
 /// The kind of a marker of the given error code at the given severity.
 ERC_MARKER_KIND ErcMarkerKind( int aErrorCode, SEVERITY aSeverity );
 
+/// The bit of a kind in a mask of kinds.
+constexpr int ErcKindBit( ERC_MARKER_KIND aKind )
+{
+    return 1 << static_cast<int>( aKind );
+}
+
+/// A mask of every kind.
+constexpr int ERC_ALL_KINDS = ( 1 << ERC_MARKER_KIND_COUNT ) - 1;
+
+/// The order markers are listed in.
+enum class ERC_SORT
+{
+    SEVERITY,   ///< Errors first, then by sheet and position
+    CHECK,      ///< By check: better_erc's by category and number, then KiCad's own
+    SHEET,      ///< By sheet in page order, then by position
+    MESSAGE     ///< By message text
+};
+
+/// What markers are grouped under.
+enum class ERC_GROUPING
+{
+    NONE,       ///< A flat list
+    SEVERITY,   ///< Errors, Warnings, Suggestions, Info, Exclusions
+    CATEGORY,   ///< better_erc's check category (DRAW, NET, I2C), KiCad's checks apart
+    CHECK,      ///< better_erc's check id (DRAW-36), or KiCad's check title
+    SHEET       ///< The sheet the marker is on
+};
+
 
 class SHEETLIST_ERC_ITEMS_PROVIDER : public RC_ITEMS_PROVIDER
 {
 private:
+    /// A marker the filter shows, with the keys it is sorted and grouped by.
+    struct ENTRY
+    {
+        SCH_MARKER*     marker = nullptr;
+        ERC_MARKER_KIND kind = ERC_MARKER_KIND::ERROR;
+        size_t          sheet = 0;          ///< Index of the marker's sheet in page order
+        wxString        check;              ///< better_erc's check id, or KiCad's check title
+        wxString        category;           ///< better_erc's check category, empty for KiCad's
+        long            checkNumber = 0;    ///< The number in better_erc's check id
+        wxString        message;            ///< The message without better_erc's tag
+        wxString        group;
+    };
+
     SCHEMATIC*               m_schematic;
     int                      m_severities;
-    std::vector<SCH_MARKER*> m_filteredMarkers;
+    std::vector<ENTRY>       m_filtered;
+    SCH_SHEET_LIST           m_sheets;      ///< The sheets in page order
 
     /// Markers of each kind, whether the filter shows them or not.
     std::array<int, ERC_MARKER_KIND_COUNT> m_kindCounts;
+
+    int                      m_kinds;       ///< The kinds shown, as ErcKindBit()s
+    std::vector<wxString>    m_filterTerms; ///< Lower-case words a marker must all contain
+    ERC_SORT                 m_sort;
+    ERC_GROUPING             m_grouping;
 
 public:
     SHEETLIST_ERC_ITEMS_PROVIDER( SCHEMATIC* aSchematic ) :
             m_schematic( aSchematic ),
             m_severities( 0 ),
-            m_kindCounts{}
+            m_kindCounts{},
+            m_kinds( ERC_ALL_KINDS ),
+            m_sort( ERC_SORT::SEVERITY ),
+            m_grouping( ERC_GROUPING::NONE )
     { }
 
     // We own at least one list of raw pointers.  Don't let the compiler fill in copy c'tors that
@@ -308,7 +358,26 @@ public:
 
     std::shared_ptr<ERC_ITEM> GetERCItem( int aIndex ) const;
 
+    wxString GetGroup( int aIndex ) const override;
+
+    /// The indexed marker and the sheet it is listed on.
+    SCH_MARKER* GetMarker( int aIndex ) const { return m_filtered[aIndex].marker; }
+    const SCH_SHEET_PATH& GetSheet( int aIndex ) const { return m_sheets[m_filtered[aIndex].sheet]; }
+
     void DeleteItem( int aIndex, bool aDeep ) override;
+
+    /// Show only markers of these kinds (ErcKindBit()s), within the severities.
+    void SetKinds( int aKinds ) { m_kinds = aKinds; }
+
+    /**
+     * Show only markers whose message, check, sheet or items contain every word of aText,
+     * ignoring case.  An empty text shows every marker.
+     */
+    void SetFilterText( const wxString& aText );
+
+    void SetSort( ERC_SORT aSort ) { m_sort = aSort; }
+
+    void SetGrouping( ERC_GROUPING aGrouping ) { m_grouping = aGrouping; }
 
     /**
      * Set the exclusion state of a marker while keeping the cached severity counts in sync.
@@ -321,7 +390,12 @@ public:
 
 private:
 
-    void visitMarkers( std::function<void( SCH_MARKER* )> aVisitor ) const;
+    /// Each marker once, with the index in m_sheets of the sheet it is listed on.
+    void visitMarkers( std::function<void( SCH_MARKER*, size_t )> aVisitor ) const;
+
+    bool matchesFilter( const ENTRY& aEntry ) const;
+
+    wxString groupOf( const ENTRY& aEntry ) const;
 
     SEVERITY markerSeverity( SCH_MARKER* aMarker ) const;
 
