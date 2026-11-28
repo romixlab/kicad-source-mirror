@@ -532,7 +532,8 @@ int ERC_TESTER::TestBetterErc()
 
     for( const berc::Violation& violation : violations )
     {
-        int code = bercCode( violation.severity );
+        // Layout findings, about how the drawing looks, are a group of their own
+        int code = violation.layout ? ERCE_BERC_LAYOUT : bercCode( violation.severity );
 
         if( code == 0 || !m_settings.IsTestEnabled( code ) )
             continue;

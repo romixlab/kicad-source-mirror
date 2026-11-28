@@ -171,6 +171,12 @@ void ERC_STATUS_PANEL::Recount()
             tip = wxString::Format( _( "%d ERC suggestions; click to go to the next one" ), count );
             break;
 
+        case ERC_MARKER_KIND::LAYOUT:
+            tip = wxString::Format( _( "%d ERC layout findings (how the drawing looks); click to "
+                                       "go to the next one" ),
+                                    count );
+            break;
+
         default:
             tip = wxString::Format( _( "%d ERC info notes; click to go to the next one" ), count );
             break;

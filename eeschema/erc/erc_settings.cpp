@@ -131,6 +131,7 @@ ERC_SETTINGS::ERC_SETTINGS( JSON_SETTINGS* aParent, const std::string& aPath ) :
     m_ERCSeverities[ERCE_BERC_WARNING]            = RPT_SEVERITY_WARNING;
     m_ERCSeverities[ERCE_BERC_SUGGESTION]         = RPT_SEVERITY_INFO;
     m_ERCSeverities[ERCE_BERC_INFO]               = RPT_SEVERITY_INFO;
+    m_ERCSeverities[ERCE_BERC_LAYOUT]             = RPT_SEVERITY_INFO;
 
     // Tests better_erc covers by default, with design-level rules: RAIL-5, WIRE-2, WIRE-14,
     // NAME-12 and WIRE-1.
@@ -438,6 +439,7 @@ wxString kindHeading( ERC_MARKER_KIND aKind )
     case ERC_MARKER_KIND::WARNING:    return _( "Warnings" );
     case ERC_MARKER_KIND::SUGGESTION: return _( "Suggestions" );
     case ERC_MARKER_KIND::INFO:       return _( "Info" );
+    case ERC_MARKER_KIND::LAYOUT:     return _( "Layout" );
     case ERC_MARKER_KIND::EXCLUSION:  return _( "Exclusions" );
     }
 
@@ -530,6 +532,12 @@ SEVERITY SHEETLIST_ERC_ITEMS_PROVIDER::markerSeverity( SCH_MARKER* aMarker ) con
 
 ERC_MARKER_KIND ErcMarkerKind( int aErrorCode, SEVERITY aSeverity )
 {
+#ifdef KICAD_BERC
+    // Layout findings are a group of their own, whatever severity they are given
+    if( aErrorCode == ERCE_BERC_LAYOUT && aSeverity != RPT_SEVERITY_EXCLUSION )
+        return ERC_MARKER_KIND::LAYOUT;
+#endif
+
     switch( aSeverity )
     {
     case RPT_SEVERITY_EXCLUSION: return ERC_MARKER_KIND::EXCLUSION;
@@ -718,7 +726,8 @@ int SHEETLIST_ERC_ITEMS_PROVIDER::GetCount( int aSeverity ) const
         count += GetKindCount( ERC_MARKER_KIND::WARNING );
 
     if( aSeverity & RPT_SEVERITY_INFO )
-        count += GetKindCount( ERC_MARKER_KIND::SUGGESTION ) + GetKindCount( ERC_MARKER_KIND::INFO );
+        count += GetKindCount( ERC_MARKER_KIND::SUGGESTION ) + GetKindCount( ERC_MARKER_KIND::INFO )
+                 + GetKindCount( ERC_MARKER_KIND::LAYOUT );
 
     if( aSeverity & RPT_SEVERITY_EXCLUSION )
         count += GetKindCount( ERC_MARKER_KIND::EXCLUSION );

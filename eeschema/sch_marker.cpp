@@ -325,6 +325,7 @@ SCH_LAYER_ID SCH_MARKER::KindLayer( ERC_MARKER_KIND aKind )
     case ERC_MARKER_KIND::WARNING:    return LAYER_ERC_WARN;
     case ERC_MARKER_KIND::SUGGESTION: return LAYER_ERC_SUGGESTION;
     case ERC_MARKER_KIND::INFO:       return LAYER_ERC_INFO;
+    case ERC_MARKER_KIND::LAYOUT:     return LAYER_ERC_LAYOUT;
     case ERC_MARKER_KIND::EXCLUSION:  return LAYER_ERC_EXCLUSION;
     }
 }
@@ -414,25 +415,26 @@ const BOX2I SCH_MARKER::ViewBBox() const
 void SCH_MARKER::GetMsgPanelInfo( EDA_DRAW_FRAME* aFrame, std::vector<MSG_PANEL_ITEM>& aList )
 {
     aList.emplace_back( _( "Type" ), _( "Marker" ) );
-    aList.emplace_back( _( "Violation" ), m_rcItem->GetErrorMessage( true ) );
 
-    switch( GetSeverity() )
+    // The severity before the violation: a long violation runs off the panel's end.
+    if( GetSeverity() == RPT_SEVERITY_IGNORE )
     {
-    case RPT_SEVERITY_IGNORE:
         aList.emplace_back( _( "Severity" ), _( "Ignore" ) );
-        break;
-    case RPT_SEVERITY_WARNING:
-        aList.emplace_back( _( "Severity" ), _( "Warning" ) );
-        break;
-    case RPT_SEVERITY_ERROR:
-        aList.emplace_back( _( "Severity" ), _( "Error" ) );
-        break;
-    case RPT_SEVERITY_INFO:
-        aList.emplace_back( _( "Severity" ), _( "Info" ) );
-        break;
-    default:
-        break;
     }
+    else if( GetSeverity() != RPT_SEVERITY_EXCLUSION )
+    {
+        switch( GetKind() )
+        {
+        case ERC_MARKER_KIND::WARNING:    aList.emplace_back( _( "Severity" ), _( "Warning" ) );    break;
+        case ERC_MARKER_KIND::SUGGESTION: aList.emplace_back( _( "Severity" ), _( "Suggestion" ) ); break;
+        case ERC_MARKER_KIND::INFO:       aList.emplace_back( _( "Severity" ), _( "Info" ) );       break;
+        case ERC_MARKER_KIND::LAYOUT:     aList.emplace_back( _( "Severity" ), _( "Layout" ) );     break;
+        case ERC_MARKER_KIND::ERROR:      aList.emplace_back( _( "Severity" ), _( "Error" ) );      break;
+        default:                                                                                    break;
+        }
+    }
+
+    aList.emplace_back( _( "Violation" ), m_rcItem->GetErrorMessage( true ) );
 
     if( GetMarkerType() == MARKER_DRAWING_SHEET )
     {

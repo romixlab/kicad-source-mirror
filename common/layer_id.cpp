@@ -105,6 +105,7 @@ wxString LayerName( int aLayer )
     case LAYER_ERC_EXCLUSION:           return _( "ERC exclusions" );
     case LAYER_ERC_SUGGESTION:          return _( "ERC suggestions" );
     case LAYER_ERC_INFO:                return _( "ERC info" );
+    case LAYER_ERC_LAYOUT:              return _( "ERC layout" );
     case LAYER_SCHEMATIC_ANCHOR:        return _( "Anchors" );
     case LAYER_SCHEMATIC_AUX_ITEMS:     return _( "Helper items" );
     case LAYER_SCHEMATIC_GRID:          return _( "Grid" );

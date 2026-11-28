@@ -73,6 +73,7 @@ wxString ERC_REPORT::GetTextReport()
     int            err_count = 0;
     int            warn_count = 0;
     int            suggestion_count = 0;
+    int            layout_count = 0;
     int            info_count = 0;
     int            total_count = 0;
     SCH_SHEET_LIST sheetList = m_sch->BuildSheetListSortedByPageNumbers();
@@ -110,6 +111,7 @@ wxString ERC_REPORT::GetTextReport()
             case ERC_MARKER_KIND::WARNING:    warn_count++;       break;
             case ERC_MARKER_KIND::SUGGESTION: suggestion_count++; break;
             case ERC_MARKER_KIND::INFO:       info_count++;       break;
+            case ERC_MARKER_KIND::LAYOUT:     layout_count++;     break;
             default:                                              break;
             }
 
@@ -123,7 +125,8 @@ wxString ERC_REPORT::GetTextReport()
                              warn_count );
 
     if( m_reportedSeverities & RPT_SEVERITY_INFO )
-        msg << wxString::Format( wxT( "  Suggestions %d  Info %d" ), suggestion_count, info_count );
+        msg << wxString::Format( wxT( "  Suggestions %d  Info %d  Layout %d" ), suggestion_count,
+                                 info_count, layout_count );
 
     msg << wxT( "\n" );
 

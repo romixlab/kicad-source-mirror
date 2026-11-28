@@ -112,6 +112,8 @@ DIALOG_ERC::DIALOG_ERC( SCH_EDIT_FRAME* parent ) :
         m_sortChoice( nullptr ),
         m_showSuggestions( nullptr ),
         m_suggestionsBadge( nullptr ),
+        m_showLayout( nullptr ),
+        m_layoutBadge( nullptr ),
         m_showInfo( nullptr ),
         m_infoBadge( nullptr ),
         m_searchTimer( this )
@@ -167,6 +169,7 @@ DIALOG_ERC::DIALOG_ERC( SCH_EDIT_FRAME* parent ) :
     m_warningsBadge->SetMaximumNumber( 999 );
     m_exclusionsBadge->SetMaximumNumber( 999 );
     m_suggestionsBadge->SetMaximumNumber( 999 );
+    m_layoutBadge->SetMaximumNumber( 999 );
     m_infoBadge->SetMaximumNumber( 999 );
 
     UpdateAnnotationWarning();
@@ -256,8 +259,12 @@ int DIALOG_ERC::getSeverities()
     if( m_showWarnings->GetValue() )
         severities |= RPT_SEVERITY_WARNING;
 
-    if( m_showSuggestions->GetValue() || m_showInfo->GetValue() )
+    // Layout findings are info-rated unless a project rates them otherwise
+    if( m_showSuggestions->GetValue() || m_showInfo->GetValue() || m_showLayout->GetValue() )
         severities |= RPT_SEVERITY_INFO;
+
+    if( m_showLayout->GetValue() )
+        severities |= RPT_SEVERITY_ERROR | RPT_SEVERITY_WARNING;
 
     if( m_showExclusions->GetValue() )
         severities |= RPT_SEVERITY_EXCLUSION;
@@ -281,6 +288,9 @@ int DIALOG_ERC::getKinds()
 
     if( m_showInfo->GetValue() )
         kinds |= ErcKindBit( ERC_MARKER_KIND::INFO );
+
+    if( m_showLayout->GetValue() )
+        kinds |= ErcKindBit( ERC_MARKER_KIND::LAYOUT );
 
     if( m_showExclusions->GetValue() )
         kinds |= ErcKindBit( ERC_MARKER_KIND::EXCLUSION );
@@ -345,7 +355,7 @@ void DIALOG_ERC::buildViewControls()
 
     violationsPanel->GetSizer()->Insert( 0, viewSizer, 0, wxEXPAND | wxALL, 5 );
 
-    // Suggestions and Info between Warnings and Exclusions.
+    // Suggestions, Info and Layout between Warnings and Exclusions.
     wxSizer* severitySizer = m_showExclusions->GetContainingSizer();
     size_t   index = 0;
 
@@ -363,13 +373,20 @@ void DIALOG_ERC::buildViewControls()
     m_showInfo = new wxCheckBox( this, wxID_ANY, _( "Info" ) );
     m_showInfo->SetValue( true );
     m_infoBadge = new NUMBER_BADGE( this, wxID_ANY, wxDefaultPosition, wxDefaultSize, 0 );
+    m_showLayout = new wxCheckBox( this, wxID_ANY, _( "Layout" ) );
+    m_showLayout->SetValue( true );
+    m_showLayout->SetToolTip( _( "better_erc's findings about how the drawing looks: alignment, "
+                                 "spacing, overlaps, wire routing" ) );
+    m_layoutBadge = new NUMBER_BADGE( this, wxID_ANY, wxDefaultPosition, wxDefaultSize, 0 );
 
     severitySizer->Insert( index++, m_showSuggestions, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT | wxLEFT, 5 );
     severitySizer->Insert( index++, m_suggestionsBadge, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 25 );
     severitySizer->Insert( index++, m_showInfo, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT | wxLEFT, 5 );
     severitySizer->Insert( index++, m_infoBadge, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 25 );
+    severitySizer->Insert( index++, m_showLayout, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT | wxLEFT, 5 );
+    severitySizer->Insert( index++, m_layoutBadge, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 25 );
 
-    // Two more checkboxes: tighter gaps keep the row within the dialog.
+    // Three more checkboxes: tighter gaps keep the row within the dialog.
     for( wxSizerItem* item : severitySizer->GetChildren() )
     {
         if( dynamic_cast<NUMBER_BADGE*>( item->GetWindow() ) )
@@ -380,6 +397,7 @@ void DIALOG_ERC::buildViewControls()
 
     m_showSuggestions->Bind( wxEVT_CHECKBOX, &DIALOG_ERC::OnSeverity, this );
     m_showInfo->Bind( wxEVT_CHECKBOX, &DIALOG_ERC::OnSeverity, this );
+    m_showLayout->Bind( wxEVT_CHECKBOX, &DIALOG_ERC::OnSeverity, this );
 
     // A search text kept from last time would hide violations without a word said.
     OptOut( m_searchCtrl );
@@ -546,6 +564,7 @@ void DIALOG_ERC::updateDisplayedCounts()
     int numWarnings = 0;
     int numSuggestions = 0;
     int numInfo = 0;
+    int numLayout = 0;
     int numExcluded = 0;
 
     int numMarkers = 0;
@@ -557,6 +576,7 @@ void DIALOG_ERC::updateDisplayedCounts()
         numWarnings += ercProvider().GetKindCount( ERC_MARKER_KIND::WARNING );
         numSuggestions += ercProvider().GetKindCount( ERC_MARKER_KIND::SUGGESTION );
         numInfo += ercProvider().GetKindCount( ERC_MARKER_KIND::INFO );
+        numLayout += ercProvider().GetKindCount( ERC_MARKER_KIND::LAYOUT );
         numExcluded += ercProvider().GetKindCount( ERC_MARKER_KIND::EXCLUSION );
     }
 
@@ -611,6 +631,7 @@ void DIALOG_ERC::updateDisplayedCounts()
     m_suggestionsBadge->UpdateNumber( numSuggestions, kindColour( ERC_MARKER_KIND::SUGGESTION ),
                                       false );
     m_infoBadge->UpdateNumber( numInfo, kindColour( ERC_MARKER_KIND::INFO ), false );
+    m_layoutBadge->UpdateNumber( numLayout, kindColour( ERC_MARKER_KIND::LAYOUT ), false );
     m_exclusionsBadge->UpdateNumber( numExcluded, RPT_SEVERITY_EXCLUSION );
 
     m_parent->UpdateErcStatus();
@@ -956,6 +977,7 @@ void DIALOG_ERC::OnERCItemRClick( wxDataViewEvent& aEvent )
     case ERC_MARKER_KIND::WARNING:    listName = _( "warnings" );    break;
     case ERC_MARKER_KIND::SUGGESTION: listName = _( "suggestions" ); break;
     case ERC_MARKER_KIND::INFO:       listName = _( "info" );        break;
+    case ERC_MARKER_KIND::LAYOUT:     listName = _( "layout" );      break;
     default:                          listName = _( "appropriate" ); break;
     }
 
@@ -1357,6 +1379,7 @@ void DIALOG_ERC::OnSeverity( wxCommandEvent& aEvent )
         m_showWarnings->SetValue( aEvent.IsChecked() );
         m_showSuggestions->SetValue( aEvent.IsChecked() );
         m_showInfo->SetValue( aEvent.IsChecked() );
+        m_showLayout->SetValue( aEvent.IsChecked() );
         m_showExclusions->SetValue( aEvent.IsChecked() );
     }
 

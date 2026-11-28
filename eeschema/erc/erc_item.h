@@ -213,6 +213,7 @@ private:
     static ERC_ITEM bercWarning;
     static ERC_ITEM bercSuggestion;
     static ERC_ITEM bercInfo;
+    static ERC_ITEM bercLayout;
 #endif
     static ERC_ITEM heading_internal;
 

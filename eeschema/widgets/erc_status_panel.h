@@ -32,7 +32,7 @@ class ERC_STATUS_CHIP;
 
 /**
  * The ERC counters in the schematic editor's status bar: a coloured dot and a count for each of
- * errors, warnings, suggestions and info, in the colours of their markers.  Clicking a counter
+ * errors, warnings, suggestions, info and layout, in the colours of their markers.  Clicking a counter
  * goes to the next marker of its kind, across sheets, and back to the first after the last.
  */
 class ERC_STATUS_PANEL : public wxPanel
@@ -48,13 +48,14 @@ public:
 
 private:
     /// The kinds counted, left to right.
-    static constexpr std::array<ERC_MARKER_KIND, 4> KINDS = { ERC_MARKER_KIND::ERROR,
+    static constexpr std::array<ERC_MARKER_KIND, 5> KINDS = { ERC_MARKER_KIND::ERROR,
                                                               ERC_MARKER_KIND::WARNING,
                                                               ERC_MARKER_KIND::SUGGESTION,
-                                                              ERC_MARKER_KIND::INFO };
+                                                              ERC_MARKER_KIND::INFO,
+                                                              ERC_MARKER_KIND::LAYOUT };
 
     SCH_EDIT_FRAME*                     m_frame;
-    std::array<ERC_STATUS_CHIP*, 4>     m_chips;
+    std::array<ERC_STATUS_CHIP*, 5>     m_chips;
 
     /// The marker of each kind gone to last.
     std::array<KIID, ERC_MARKER_KIND_COUNT> m_last;
