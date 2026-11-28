@@ -31,6 +31,7 @@
 #include <project.h>
 #include <richio.h>
 #include <sch_io/kicad_sexpr/sch_io_kicad_sexpr.h>
+#include <sch_label.h>
 #include <sch_marker.h>
 #include <sch_pin.h>
 #include <sch_reference_list.h>
@@ -43,7 +44,9 @@
 
 #include <berc_cxx/lib.h>
 
+#include <algorithm>
 #include <set>
+#include <tuple>
 #include <vector>
 
 
@@ -101,11 +104,13 @@ struct ANCHOR
     std::vector<const SCH_ITEM*> items;
 };
 
-/// A subject found in the schematic: the item and the sheet it is on.
+/// A subject or location found in the schematic: the item, the sheet it is on, and whether it
+/// stands for a part or pin (the marker's first choice of anchor).
 struct PLACED
 {
     const SCH_SHEET_PATH* sheet = nullptr;
     const SCH_ITEM*       item = nullptr;
+    bool                  isPart = false;
 };
 
 } // namespace
@@ -170,25 +175,167 @@ int ERC_TESTER::TestBetterErc()
                         SCH_SYMBOL* symbol = ref.GetSymbol();
 
                         if( pinNumber.IsEmpty() )
-                            return { &ref.GetSheetPath(), symbol };
+                            return { &ref.GetSheetPath(), symbol, true };
 
                         if( SCH_PIN* pin = symbol->GetPin( pinNumber ) )
-                            return { &ref.GetSheetPath(), pin };
+                            return { &ref.GetSheetPath(), pin, true };
                     }
                 }
-                else if( kind == wxS( "net" ) )
+
+                return {};
+            };
+
+    // What names a net on a sheet: its labels and power symbols.  With a sheet given, the one on
+    // that sheet nearest aPos; else the one on the first sheet in hierarchy order, topmost then
+    // leftmost.  KiCad's own driver of a subgraph is not used: among several power symbols it
+    // picks a different one from run to run.
+    auto netDriver =
+            [&]( const wxString& aName, const SCH_SHEET_PATH* aSheet, const VECTOR2I& aPos,
+                 const std::vector<PLACED>& aNear ) -> PLACED
+            {
+                PLACED best;
+                int      bestApart = 1;
+                size_t   bestSheet = 0;
+                double   bestDistance = 0.0;
+                VECTOR2I bestPos;
+
+                auto sheetIndex =
+                        [&]( const SCH_SHEET_PATH& aPath )
+                        {
+                            for( size_t i = 0; i < m_sheetList.size(); ++i )
+                            {
+                                if( m_sheetList[i] == aPath )
+                                    return i;
+                            }
+
+                            return m_sheetList.size();
+                        };
+
+                for( const auto& [key, subgraphs] : m_nets )
                 {
-                    for( const auto& [key, subgraphs] : m_nets )
+                    if( key.Name != aName )
+                        continue;
+
+                    for( const CONNECTION_SUBGRAPH* subgraph : subgraphs )
                     {
-                        if( key.Name != name )
+                        if( aSheet && subgraph->GetSheet() != *aSheet )
                             continue;
 
-                        for( const CONNECTION_SUBGRAPH* subgraph : subgraphs )
+                        size_t index = aSheet ? 0 : sheetIndex( subgraph->GetSheet() );
+
+                        // A piece wired to an item the finding names comes first.
+                        int apart = 1;
+
+                        for( const PLACED& near : aNear )
                         {
-                            if( const SCH_ITEM* driver = subgraph->GetDriver() )
-                                return { &subgraph->GetSheet(), driver };
+                            if( subgraph->GetItems().count( const_cast<SCH_ITEM*>( near.item ) ) )
+                                apart = 0;
+                        }
+
+                        for( const SCH_ITEM* item : subgraph->GetItems() )
+                        {
+                            bool namesNet = dynamic_cast<const SCH_LABEL_BASE*>( item ) != nullptr;
+
+                            if( item->Type() == SCH_PIN_T )
+                            {
+                                const SCH_SYMBOL* symbol =
+                                        dynamic_cast<const SCH_SYMBOL*>( item->GetParentSymbol() );
+                                namesNet = symbol && symbol->IsPower();
+                            }
+
+                            if( !namesNet )
+                                continue;
+
+                            VECTOR2I pos = item->GetPosition();
+
+                            // Ties broken by position, so the pick does not depend on set order.
+                            double distance = aSheet ? ( pos - aPos ).EuclideanNorm() : 0.0;
+
+                            auto key = std::make_tuple( apart, index, distance, pos.y, pos.x );
+
+                            if( !best.item || key < std::make_tuple( bestApart, bestSheet,
+                                                                     bestDistance, bestPos.y,
+                                                                     bestPos.x ) )
+                            {
+                                bestApart = apart;
+                                best = { &subgraph->GetSheet(), item };
+                                bestSheet = index;
+                                bestDistance = distance;
+                                bestPos = pos;
+                            }
                         }
                     }
+                }
+
+                return best;
+            };
+
+    // A location resolves to its sheet, and to the item at its position when there is one that
+    // is not a wire or junction (those start and end at the points labels and pins sit on).
+    auto placeLocation =
+            [&]( const berc::Location& aLocation ) -> PLACED
+            {
+                wxString file = fromRust( aLocation.file );
+
+                for( const SCH_SHEET_PATH& path : m_sheetList )
+                {
+                    if( relativeToProject( path.LastScreen()->GetFileName(), projectDir ) != file )
+                        continue;
+
+                    PLACED placed{ &path, nullptr };
+
+                    if( !aLocation.has_pos )
+                        return placed;
+
+                    VECTOR2I pos( schIUScale.mmToIU( aLocation.x_mm ),
+                                  schIUScale.mmToIU( aLocation.y_mm ) );
+
+                    for( SCH_ITEM* item : path.LastScreen()->Items().Overlapping( pos ) )
+                    {
+                        if( item->Type() == SCH_LINE_T || item->Type() == SCH_JUNCTION_T
+                            || item->Type() == SCH_MARKER_T || item->GetPosition() != pos )
+                        {
+                            continue;
+                        }
+
+                        placed.item = item;
+                        return placed;
+                    }
+
+                    // A part's body ("R1 body", "symbol R1") is found by its reference on this
+                    // sheet, a wire ("wire of ...") by the point on it.
+                    wxString what = fromRust( aLocation.what );
+                    wxString refdes;
+
+                    if( what.EndsWith( wxS( " body" ) ) )
+                        refdes = what.BeforeFirst( ' ' );
+                    else if( what.StartsWith( wxS( "symbol " ) ) )
+                        refdes = what.AfterFirst( ' ' );
+
+                    if( !refdes.IsEmpty() )
+                    {
+                        for( size_t i = 0; i < refs.GetCount(); ++i )
+                        {
+                            if( refs[i].GetRef() == refdes && refs[i].GetSheetPath() == path )
+                            {
+                                placed.item = refs[i].GetSymbol();
+                                return placed;
+                            }
+                        }
+                    }
+                    else if( what.StartsWith( wxS( "wire" ) ) )
+                    {
+                        for( SCH_ITEM* item : path.LastScreen()->Items().Overlapping( pos ) )
+                        {
+                            if( item->Type() == SCH_LINE_T && item->HitTest( pos ) )
+                            {
+                                placed.item = item;
+                                return placed;
+                            }
+                        }
+                    }
+
+                    return placed;
                 }
 
                 return {};
@@ -203,31 +350,76 @@ int ERC_TESTER::TestBetterErc()
             {
                 std::vector<PLACED> placed;
 
+                // A part whose pin is named too would only add a line to the middle of its body.
+                std::set<wxString> partsWithPins;
+
                 for( const berc::Subject& subject : aViolation.subjects )
                 {
+                    if( fromRust( subject.kind ) == wxS( "pin" ) )
+                        partsWithPins.insert( fromRust( subject.name ).BeforeFirst( '.' ) );
+                }
+
+                for( const berc::Subject& subject : aViolation.subjects )
+                {
+                    if( fromRust( subject.kind ) == wxS( "part" )
+                        && partsWithPins.count( fromRust( subject.name ) ) )
+                    {
+                        continue;
+                    }
+
                     if( PLACED p = placeSubject( subject ); p.item )
                         placed.push_back( p );
                 }
 
-                auto isNet = []( const PLACED& aPlaced )
-                             {
-                                 return aPlaced.item->Type() != SCH_SYMBOL_T
-                                        && aPlaced.item->Type() != SCH_PIN_T;
-                             };
+                // Items a finding names only by where they are (labels, text, graphics).
+                for( const berc::Location& loc : aViolation.locations )
+                {
+                    PLACED p = placeLocation( loc );
+
+                    if( p.item && p.item->Type() == SCH_SYMBOL_T
+                        && partsWithPins.count(
+                                static_cast<const SCH_SYMBOL*>( p.item )->GetRef( p.sheet ) ) )
+                    {
+                        continue;
+                    }
+
+                    if( p.item
+                        && std::none_of( placed.begin(), placed.end(),
+                                         [&]( const PLACED& q ) { return q.item == p.item; } ) )
+                    {
+                        placed.push_back( p );
+                    }
+                }
 
                 ANCHOR anchor;
 
                 // The anchor's own item goes first: KiCad takes the first item as the main one.
+                // Named nets point at their driver on the marker's sheet nearest the marker.
                 auto keepItemsOn =
                         [&]( const SCH_SHEET_PATH& aSheet, const SCH_ITEM* aFirst )
                         {
+                            for( const berc::Subject& subject : aViolation.subjects )
+                            {
+                                if( fromRust( subject.kind ) != wxS( "net" ) )
+                                    continue;
+
+                                if( PLACED p = netDriver( fromRust( subject.name ), &aSheet,
+                                                          anchor.pos, placed );
+                                    p.item )
+                                {
+                                    placed.push_back( p );
+                                }
+                            }
+
                             if( aFirst )
                                 anchor.items.push_back( aFirst );
 
                             for( const PLACED& p : placed )
                             {
-                                if( *p.sheet == aSheet && p.item != aFirst
-                                    && anchor.items.size() < BERC_MARKER_ITEMS_MAX )
+                                if( *p.sheet == aSheet
+                                    && anchor.items.size() < BERC_MARKER_ITEMS_MAX
+                                    && std::find( anchor.items.begin(), anchor.items.end(), p.item )
+                                               == anchor.items.end() )
                                 {
                                     anchor.items.push_back( p.item );
                                 }
@@ -236,7 +428,7 @@ int ERC_TESTER::TestBetterErc()
 
                 for( const PLACED& p : placed )
                 {
-                    if( isNet( p ) )
+                    if( !p.isPart )
                         continue;
 
                     anchor.sheet = p.sheet;
@@ -247,32 +439,37 @@ int ERC_TESTER::TestBetterErc()
 
                 for( const berc::Location& loc : aViolation.locations )
                 {
-                    wxString file = fromRust( loc.file );
+                    PLACED p = placeLocation( loc );
 
-                    for( const SCH_SHEET_PATH& path : m_sheetList )
+                    if( !p.sheet )
+                        continue;
+
+                    anchor.sheet = p.sheet;
+
+                    if( loc.has_pos )
                     {
-                        if( relativeToProject( path.LastScreen()->GetFileName(), projectDir ) != file )
-                            continue;
-
-                        anchor.sheet = &path;
-
-                        if( loc.has_pos )
-                        {
-                            anchor.pos = VECTOR2I( schIUScale.mmToIU( loc.x_mm ),
-                                                   schIUScale.mmToIU( loc.y_mm ) );
-                        }
-
-                        keepItemsOn( path, nullptr );
-                        return anchor;
+                        anchor.pos = VECTOR2I( schIUScale.mmToIU( loc.x_mm ),
+                                               schIUScale.mmToIU( loc.y_mm ) );
                     }
+
+                    keepItemsOn( *p.sheet, p.item );
+                    return anchor;
                 }
 
-                if( !placed.empty() )
+                for( const berc::Subject& subject : aViolation.subjects )
                 {
-                    anchor.sheet = placed.front().sheet;
-                    anchor.pos = placed.front().item->GetPosition();
-                    keepItemsOn( *anchor.sheet, placed.front().item );
-                    return anchor;
+                    if( fromRust( subject.kind ) != wxS( "net" ) )
+                        continue;
+
+                    if( PLACED p = netDriver( fromRust( subject.name ), nullptr, VECTOR2I(),
+                                              placed );
+                        p.item )
+                    {
+                        anchor.sheet = p.sheet;
+                        anchor.pos = p.item->GetPosition();
+                        keepItemsOn( *p.sheet, p.item );
+                        return anchor;
+                    }
                 }
 
                 // Nothing on a sheet to point at (a board-wide finding): stack such markers down
