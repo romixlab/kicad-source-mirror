@@ -362,6 +362,39 @@ const BOX2I SCH_MARKER::GetBoundingBox() const
 }
 
 
+std::vector<SCH_ITEM*> SCH_MARKER::GetItemsOnCurrentSheet() const
+{
+    std::vector<SCH_ITEM*> items;
+
+    if( !Schematic() || !GetRCItem() )
+        return items;
+
+    const SCH_SHEET_PATH& sheet = Schematic()->CurrentSheet();
+
+    for( const KIID& id : GetRCItem()->GetIDs() )
+    {
+        if( id == niluuid )
+            continue;
+
+        if( SCH_ITEM* item = sheet.ResolveItem( id ) )
+            items.push_back( item );
+    }
+
+    return items;
+}
+
+
+const BOX2I SCH_MARKER::ViewBBox() const
+{
+    BOX2I bbox = GetBoundingBox();
+
+    for( SCH_ITEM* item : GetItemsOnCurrentSheet() )
+        bbox.Merge( item->GetBoundingBox() );
+
+    return bbox;
+}
+
+
 void SCH_MARKER::GetMsgPanelInfo( EDA_DRAW_FRAME* aFrame, std::vector<MSG_PANEL_ITEM>& aList )
 {
     aList.emplace_back( _( "Type" ), _( "Marker" ) );

@@ -70,6 +70,13 @@ public:
 
     BOX2I const GetBoundingBox() const override;
 
+    /// The marker and the items it refers to, so the lines drawn to them while it is selected
+    /// are repainted and not culled.
+    const BOX2I ViewBBox() const override;
+
+    /// The items of this marker found on the sheet shown now, in the order the marker lists them.
+    std::vector<SCH_ITEM*> GetItemsOnCurrentSheet() const;
+
     // Geometric transforms (used in block operations):
 
     void Move( const VECTOR2I& aMoveVector ) override

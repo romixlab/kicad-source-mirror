@@ -3675,6 +3675,31 @@ void SCH_PAINTER::draw( const SCH_MARKER* aMarker, int aLayer )
 
     m_gal->DrawPolygon( polygon );
     m_gal->Restore();
+
+    // A selected marker points at what it refers to: a dashed line to each item, ending on a pin
+    // or around anything else.
+    if( !drawingShadows && aMarker->IsSelected() && !m_schSettings.IsPrinting() )
+    {
+        int width = m_schSettings.GetDefaultPenWidth();
+
+        m_gal->SetIsFill( false );
+        m_gal->SetIsStroke( true );
+        m_gal->SetLineWidth( width );
+        m_gal->SetStrokeColor( color );
+
+        for( SCH_ITEM* item : aMarker->GetItemsOnCurrentSheet() )
+        {
+            BOX2I    box = item->GetBoundingBox();
+            VECTOR2I target = item->Type() == SCH_PIN_T ? item->GetPosition() : box.Centre();
+
+            drawLine( aMarker->GetPosition(), target, LINE_STYLE::DASH, false, width );
+
+            if( item->Type() == SCH_PIN_T )
+                m_gal->DrawCircle( target, schIUScale.MilsToIU( 15 ) );
+            else
+                m_gal->DrawRectangle( box.GetOrigin(), box.GetEnd() );
+        }
+    }
 }
 
 
