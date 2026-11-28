@@ -66,6 +66,7 @@ public:
         NOTIFICATION_ICON = 0x01,
         CANCEL_BUTTON     = 0x02,
         WARNING_ICON      = 0x04,
+        CUSTOM_FIELD      = 0x08,     ///< A field for a control of the frame's own
     };
 
     static constexpr auto DEFAULT_STYLE =
@@ -132,6 +133,13 @@ public:
 
     virtual void SetStatusWidths( int aSize, const int* aWidths ) override;
 
+    /**
+     * Show a control (a child of the status bar) in the field kept for it, left of the
+     * background job and message icons.  The bar must have been made with CUSTOM_FIELD.
+     * The field is as wide as the control's best size; call again after that changes.
+     */
+    void SetCustomControl( wxWindow* aControl );
+
 private:
     void onSize( wxSizeEvent& aEvent );
     void onBackgroundProgressClick( wxMouseEvent& aEvent );
@@ -147,6 +155,7 @@ private:
         BGJOB_LABEL,
         BGJOB_GAUGE,
         BGJOB_CANCEL,
+        CUSTOM,
         WARNING,
         NOTIFICATION
     };
@@ -159,6 +168,7 @@ private:
     wxStaticText*  m_backgroundTxt;
     BITMAP_BUTTON* m_notificationsButton;
     BITMAP_BUTTON* m_warningButton;
+    wxWindow*      m_customControl;
     mutable std::mutex m_warningMutex;  ///< Protects m_warningMessages
     std::unordered_map<wxString, std::vector<LOAD_MESSAGE>> m_warningMessages;
     int            m_normalFieldsCount;

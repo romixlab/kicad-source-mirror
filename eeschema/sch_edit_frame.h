@@ -62,6 +62,7 @@ class SCH_DESIGN_BLOCK_PANE;
 class PANEL_REMOTE_SYMBOL;
 class DIALOG_BOOK_REPORTER;
 class DIALOG_ERC;
+class ERC_STATUS_PANEL;
 class DIALOG_SYMBOL_FIELDS_TABLE;
 class RESCUER;
 class HIERARCHY_PANE;
@@ -855,6 +856,12 @@ public:
 
     DIALOG_ERC* GetErcDialog();
 
+    /// Count the ERC markers in the status bar again, once the current event is done.
+    void UpdateErcStatus();
+
+    /// Go to an ERC marker on its sheet, highlight it and select it in an open ERC dialog.
+    void FocusOnErcMarker( SCH_MARKER* aMarker, const SCH_SHEET_PATH& aSheet );
+
     DIALOG_SYMBOL_FIELDS_TABLE* GetSymbolFieldsTableDialog();
 
     wxGenericTreeCtrl* GetNetNavigator();
@@ -1077,6 +1084,8 @@ private:
                                                       ///< to call a custom net list generator.
 
     DIALOG_ERC*                 m_ercDialog;
+    ERC_STATUS_PANEL*           m_ercStatus;            ///< The ERC counters in the status bar
+    bool                        m_ercStatusPending;     ///< A recount is queued
     DIALOG_BOOK_REPORTER*       m_diffSymbolDialog;
     HIERARCHY_PANE*             m_hierarchy;
     DIALOG_SYMBOL_FIELDS_TABLE* m_symbolFieldsTableDialog;

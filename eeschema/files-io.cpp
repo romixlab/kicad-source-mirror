@@ -777,6 +777,7 @@ bool SCH_EDIT_FRAME::OpenProjectFiles( const std::vector<wxString>& aFileSet, in
 
     // Load any exclusions from the project file
     Schematic().ResolveERCExclusionsPostUpdate();
+    UpdateErcStatus();
 
     initScreenZoom();
     SetSheetNumberAndCount();

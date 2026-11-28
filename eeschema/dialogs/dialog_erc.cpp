@@ -612,6 +612,8 @@ void DIALOG_ERC::updateDisplayedCounts()
                                       false );
     m_infoBadge->UpdateNumber( numInfo, kindColour( ERC_MARKER_KIND::INFO ), false );
     m_exclusionsBadge->UpdateNumber( numExcluded, RPT_SEVERITY_EXCLUSION );
+
+    m_parent->UpdateErcStatus();
 }
 
 

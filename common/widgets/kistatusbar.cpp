@@ -80,6 +80,7 @@ KISTATUSBAR::KISTATUSBAR( int aNumberFields, wxWindow* parent, wxWindowID id, ST
         m_backgroundStopButton( nullptr ),
         m_notificationsButton( nullptr ),
         m_warningButton( nullptr ),
+        m_customControl( nullptr ),
         m_normalFieldsCount( aNumberFields ),
         m_styleFlags( aFlags )
 {
@@ -103,6 +104,9 @@ KISTATUSBAR::KISTATUSBAR( int aNumberFields, wxWindow* parent, wxWindowID id, ST
         extraFields++;
 
     if( showNotification )
+        extraFields++;
+
+    if( m_styleFlags & CUSTOM_FIELD )
         extraFields++;
 
     m_backgroundTxt = new wxStaticText( this, wxID_ANY, wxT( "" ), wxDefaultPosition,
@@ -277,6 +281,21 @@ void KISTATUSBAR::layoutControls()
         }
     }
 
+    if( m_customControl )
+    {
+        sbField = m_normalFieldsCount + *fieldIndex( FIELD::CUSTOM );
+
+        if( sbField >= 0 && sbField < GetFieldsCount() )
+        {
+            GetFieldRect( sbField, r );
+            wxSize size = m_customControl->GetBestSize();
+            int    h = std::min( size.y, r.GetHeight() );
+
+            m_customControl->SetPosition( { r.GetLeft(), r.GetTop() + ( r.GetHeight() - h ) / 2 } );
+            m_customControl->SetSize( size.x, h );
+        }
+    }
+
     if( m_warningButton )
     {
         sbField = m_normalFieldsCount + *fieldIndex( FIELD::WARNING );
@@ -385,6 +404,14 @@ void KISTATUSBAR::updateAuxFieldWidths()
     {
         if( m_backgroundStopButton && m_backgroundStopButton->IsShown() )
             m_fieldWidths[m_normalFieldsCount + *idx] = m_backgroundStopButton->GetSize().x + padding;
+        else
+            m_fieldWidths[m_normalFieldsCount + *idx] = 0;
+    }
+
+    if( std::optional<int> idx = fieldIndex( FIELD::CUSTOM ) )
+    {
+        if( m_customControl && m_customControl->IsShown() )
+            m_fieldWidths[m_normalFieldsCount + *idx] = m_customControl->GetBestSize().x + padding;
         else
             m_fieldWidths[m_normalFieldsCount + *idx] = 0;
     }
@@ -596,51 +623,37 @@ void KISTATUSBAR::onLoadWarningsIconClick( wxCommandEvent& aEvent )
 
 std::optional<int> KISTATUSBAR::fieldIndex( FIELD aField ) const
 {
-    switch( aField )
+    // The extra fields left to right, each with the style flag it needs (0: always there).
+    static const std::pair<FIELD, int> fields[] = { { FIELD::BGJOB_LABEL, 0 },
+                                                    { FIELD::BGJOB_GAUGE, 0 },
+                                                    { FIELD::BGJOB_CANCEL, CANCEL_BUTTON },
+                                                    { FIELD::CUSTOM, CUSTOM_FIELD },
+                                                    { FIELD::WARNING, WARNING_ICON },
+                                                    { FIELD::NOTIFICATION, NOTIFICATION_ICON } };
+
+    int index = 0;
+
+    for( const auto& [field, flag] : fields )
     {
-    case FIELD::BGJOB_LABEL:  return 0;
-    case FIELD::BGJOB_GAUGE:  return 1;
-    case FIELD::BGJOB_CANCEL:
-    {
-        if( m_styleFlags & CANCEL_BUTTON )
-            return 2;
+        bool present = flag == 0 || ( m_styleFlags & flag );
 
-        break;
-    }
-    case FIELD::WARNING:
-    {
-        if( m_styleFlags & WARNING_ICON )
-        {
-            int offset = 2;
+        if( field == aField )
+            return present ? std::optional<int>( index ) : std::nullopt;
 
-            if( m_styleFlags & CANCEL_BUTTON )
-                offset++;
-
-            return offset;
-        }
-
-        break;
-    }
-    case FIELD::NOTIFICATION:
-    {
-        if( m_styleFlags & NOTIFICATION_ICON )
-        {
-            int offset = 2;
-
-            if( m_styleFlags & CANCEL_BUTTON )
-                offset++;
-
-            if( m_styleFlags & WARNING_ICON )
-                offset++;
-
-            return offset;
-        }
-
-        break;
-    }
+        if( present )
+            index++;
     }
 
     return std::nullopt;
+}
+
+
+void KISTATUSBAR::SetCustomControl( wxWindow* aControl )
+{
+    wxCHECK( m_styleFlags & CUSTOM_FIELD, /* void */ );
+
+    m_customControl = aControl;
+    updateAuxFieldWidths();
 }
 
 

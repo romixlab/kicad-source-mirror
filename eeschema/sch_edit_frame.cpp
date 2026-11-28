@@ -64,6 +64,8 @@
 #include <sch_painter.h>
 #include <sch_marker.h>
 #include <sch_sheet_pin.h>
+#include <widgets/erc_status_panel.h>
+#include <widgets/kistatusbar.h>
 #include <sch_commit.h>
 #include <sch_rule_area.h>
 #include <settings/settings_manager.h>
@@ -163,6 +165,8 @@ SCH_EDIT_FRAME::SCH_EDIT_FRAME( KIWAY* aKiway, wxWindow* aParent ) :
         SCH_BASE_FRAME( aKiway, aParent, FRAME_SCH, wxT( "Eeschema" ), wxDefaultPosition,
                         wxDefaultSize, KICAD_DEFAULT_DRAWFRAME_STYLE, SCH_EDIT_FRAME_NAME ),
         m_ercDialog( nullptr ),
+        m_ercStatus( nullptr ),
+        m_ercStatusPending( false ),
         m_diffSymbolDialog( nullptr ),
         m_symbolFieldsTableDialog( nullptr ),
         m_netNavigator( nullptr ),
@@ -191,6 +195,12 @@ SCH_EDIT_FRAME::SCH_EDIT_FRAME( KIWAY* aKiway, wxWindow* aParent ) :
     m_markerSpinTimer.SetOwner( this );
     Bind( wxEVT_TIMER, &SCH_EDIT_FRAME::onMarkerSpinTimer, this, m_markerSpinTimer.GetId() );
     m_markerSpinTimer.Start( MARKER_SPIN_TICK_MS, wxTIMER_CONTINUOUS );
+
+    if( KISTATUSBAR* statusBar = dynamic_cast<KISTATUSBAR*>( GetStatusBar() ) )
+    {
+        m_ercStatus = new ERC_STATUS_PANEL( statusBar, this );
+        statusBar->SetCustomControl( m_ercStatus );
+    }
 
     // Give an icon
     wxIcon icon;
@@ -1385,9 +1395,53 @@ SEVERITY SCH_EDIT_FRAME::GetSeverity( int aErrorCode ) const
 }
 
 
+void SCH_EDIT_FRAME::UpdateErcStatus()
+{
+    if( !m_ercStatus || m_ercStatusPending || m_isClosing )
+        return;
+
+    // Edits and ERC runs come in bursts: count once after the burst.
+    m_ercStatusPending = true;
+
+    CallAfter(
+            [this]()
+            {
+                m_ercStatusPending = false;
+
+                if( m_isClosing || !m_ercStatus )
+                    return;
+
+                m_ercStatus->Recount();
+
+                if( KISTATUSBAR* statusBar = dynamic_cast<KISTATUSBAR*>( GetStatusBar() ) )
+                    statusBar->SetCustomControl( m_ercStatus );
+            } );
+}
+
+
+void SCH_EDIT_FRAME::FocusOnErcMarker( SCH_MARKER* aMarker, const SCH_SHEET_PATH& aSheet )
+{
+    if( m_ercDialog && m_ercDialog->IsShownOnScreen() )
+        m_ercDialog->SelectMarker( aMarker );
+
+    if( aSheet != GetCurrentSheet() )
+    {
+        SCH_SHEET_PATH sheet = aSheet;
+        GetToolManager()->RunAction<SCH_SHEET_PATH*>( SCH_ACTIONS::changeSheet, &sheet );
+        RedrawScreen( GetScreen()->m_ScrollCenter, false );
+    }
+
+    FocusOnItem( aMarker, false );
+    RedrawScreen( aMarker->GetPosition(), false );
+    GetCanvas()->Refresh();
+}
+
+
 void SCH_EDIT_FRAME::OnModify()
 {
     EDA_BASE_FRAME::OnModify();
+
+    UpdateErcStatus();
 
     if( GetScreen() )
     {
@@ -2047,6 +2101,9 @@ std::unique_ptr<GRID_HELPER> SCH_EDIT_FRAME::MakeGridHelper()
 void SCH_EDIT_FRAME::CommonSettingsChanged( int aFlags )
 {
     SCH_BASE_FRAME::CommonSettingsChanged( aFlags );
+
+    // The counters take the colour theme's marker colours.
+    UpdateErcStatus();
 
     SCHEMATIC_SETTINGS& settings = Schematic().Settings();
 

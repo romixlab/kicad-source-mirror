@@ -843,7 +843,9 @@ void EDA_DRAW_FRAME::updateStatusBarWidths()
 
 wxStatusBar* EDA_DRAW_FRAME::OnCreateStatusBar( int number, long style, wxWindowID id, const wxString& name )
 {
-    return new KISTATUSBAR( number, this, id, KISTATUSBAR::STYLE_FLAGS::WARNING_ICON );
+    return new KISTATUSBAR( number, this, id,
+                            static_cast<KISTATUSBAR::STYLE_FLAGS>( KISTATUSBAR::WARNING_ICON
+                                                                   | KISTATUSBAR::CUSTOM_FIELD ) );
 }
 
 
