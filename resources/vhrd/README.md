@@ -1,0 +1,1 @@
+The VHRD.TECH wordmark, copied unmodified from vhrd_brand (`logo/wordmark.svg`, `logo/wordmark-dark.svg`). These two files are not under KiCad's licence: vhrd_brand's LICENSE.md, section "The wordmark in the VHRD KiCad fork", allows them here and in builds of this fork only, shown as they are.

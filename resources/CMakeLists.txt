@@ -177,3 +177,8 @@ endif()
 
 add_subdirectory(bitmaps_png)
 add_subdirectory(project_template)
+# VHRD build: the wordmark the project manager shows (resources/vhrd/README.md says under what terms).
+install( FILES ${PROJECT_SOURCE_DIR}/resources/vhrd/wordmark.svg
+               ${PROJECT_SOURCE_DIR}/resources/vhrd/wordmark-dark.svg
+         DESTINATION ${KICAD_DATA}/vhrd
+         COMPONENT resources )

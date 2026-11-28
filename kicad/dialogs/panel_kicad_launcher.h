@@ -36,9 +36,13 @@ public:
 
 private:
     void onThemeChanged( wxSysColourChangedEvent& aEvent );
+
+    /// Show the VHRD wordmark in the variant for the current light or dark theme.
+    void updateWordmark();
     void onLauncherButtonClick( wxCommandEvent& aEvent );
 
     KICAD_MANAGER_FRAME* m_frame;
+    wxStaticBitmap*      m_wordmark;
 };
 
 

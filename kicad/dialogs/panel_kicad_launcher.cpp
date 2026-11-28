@@ -27,14 +27,23 @@
 #include <tools/kicad_manager_control.h>
 #include <widgets/bitmap_button.h>
 #include <wx/stattext.h>
+#include <wx/statbmp.h>
+#include <wx/filename.h>
+#include <wx/bmpbndl.h>
+#include <kiplatform/ui.h>
+#include <paths.h>
 
 #include "panel_kicad_launcher.h"
 
 
 PANEL_KICAD_LAUNCHER::PANEL_KICAD_LAUNCHER( wxWindow* aParent ) :
         PANEL_KICAD_LAUNCHER_BASE( aParent ),
-        m_frame( static_cast<KICAD_MANAGER_FRAME*>( aParent->GetParent() ) )
+        m_frame( static_cast<KICAD_MANAGER_FRAME*>( aParent->GetParent() ) ),
+        m_wordmark( new wxStaticBitmap( m_scrolledWindow, wxID_ANY, wxBitmapBundle() ) )
 {
+    m_scrolledWindow->GetSizer()->Insert( 0, m_wordmark, 0, wxALIGN_RIGHT | wxTOP | wxRIGHT, 8 );
+    updateWordmark();
+
     CreateLaunchers();
 
     Bind( wxEVT_SYS_COLOUR_CHANGED, wxSysColourChangedEventHandler( PANEL_KICAD_LAUNCHER::onThemeChanged ), this );
@@ -52,6 +61,24 @@ PANEL_KICAD_LAUNCHER::~PANEL_KICAD_LAUNCHER()
     }
 
     Unbind( wxEVT_SYS_COLOUR_CHANGED, wxSysColourChangedEventHandler( PANEL_KICAD_LAUNCHER::onThemeChanged ), this );
+}
+
+
+void PANEL_KICAD_LAUNCHER::updateWordmark()
+{
+    wxString file = PATHS::GetStockDataPath() + wxS( "/vhrd/" )
+                    + ( KIPLATFORM::UI::IsDarkTheme() ? wxS( "wordmark-dark.svg" ) : wxS( "wordmark.svg" ) );
+
+    if( !wxFileName::FileExists( file ) )
+    {
+        m_wordmark->Hide();
+        return;
+    }
+
+    // The SVG is about 157 x 17 points; shown 18 px high.
+    m_wordmark->SetBitmap( wxBitmapBundle::FromSVGFile( file, wxSize( 168, 18 ) ) );
+    m_wordmark->Show();
+    m_scrolledWindow->Layout();
 }
 
 
@@ -182,6 +209,7 @@ void PANEL_KICAD_LAUNCHER::CreateLaunchers()
 void PANEL_KICAD_LAUNCHER::onThemeChanged( wxSysColourChangedEvent& aEvent )
 {
     GetBitmapStore()->ThemeChanged();
+    updateWordmark();
     CreateLaunchers();
 
     aEvent.Skip();
