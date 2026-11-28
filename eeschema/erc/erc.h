@@ -26,6 +26,7 @@
 #ifndef ERC_H
 #define ERC_H
 
+#include <eda_units.h>
 #include <erc/erc_settings.h>
 #include <sch_sheet_path.h>
 #include <sch_screen.h>
@@ -202,6 +203,9 @@ public:
      * @return the number of markers added
      */
     int TestBetterErc();
+
+    /// The units better_erc writes lengths and positions in, for a run without an editor.
+    void SetBercUnits( EDA_UNITS aUnits ) { m_bercUnits = aUnits; }
 #endif
 
     void RunTests( DS_PROXY_VIEW_ITEM* aDrawingSheet, SCH_EDIT_FRAME* aEditFrame,
@@ -215,6 +219,9 @@ private:
     SCH_MULTI_UNIT_REFERENCE_MAP m_refMap;
     const NET_MAP&               m_nets;
     bool                         m_showAllErrors;
+#ifdef KICAD_BERC
+    EDA_UNITS                    m_bercUnits = EDA_UNITS::MM;
+#endif
 };
 
 

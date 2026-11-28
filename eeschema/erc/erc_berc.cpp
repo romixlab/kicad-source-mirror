@@ -62,6 +62,18 @@ int bercCode( berc::Severity aSeverity )
 }
 
 
+/// better_erc's units for KiCad's: mils and inches as they are, everything else in mm.
+berc::Units bercUnits( EDA_UNITS aUnits )
+{
+    switch( aUnits )
+    {
+    case EDA_UNITS::MILS: return berc::Units::Mil;
+    case EDA_UNITS::INCH: return berc::Units::Inch;
+    default:              return berc::Units::Mm;
+    }
+}
+
+
 wxString fromRust( const rust::String& aText )
 {
     return wxString::FromUTF8( aText.data(), aText.size() );
@@ -256,7 +268,8 @@ int ERC_TESTER::TestBetterErc()
     try
     {
         violations = berc::check( rust::Str( main.ToStdString( wxConvUTF8 ) ),
-                                  rust::Slice<const berc::EditedFile>( edited.data(), edited.size() ) );
+                                  rust::Slice<const berc::EditedFile>( edited.data(), edited.size() ),
+                                  bercUnits( m_bercUnits ) );
     }
     catch( const std::exception& e ) // rust::Error is a std::exception
     {

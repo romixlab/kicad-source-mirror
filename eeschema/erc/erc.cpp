@@ -2366,6 +2366,10 @@ void ERC_TESTER::RunTests( DS_PROXY_VIEW_ITEM* aDrawingSheet, SCH_EDIT_FRAME* aE
         if( aProgressReporter )
             aProgressReporter->AdvancePhase( _( "Running better_erc checks..." ) );
 
+        // The editor's units, so berc's numbers match the coordinates the editor shows.
+        if( aEditFrame )
+            m_bercUnits = aEditFrame->GetUserUnits();
+
         TestBetterErc();
     }
 #endif
