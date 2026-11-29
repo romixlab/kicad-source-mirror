@@ -24,6 +24,7 @@
 #ifndef ERC_ITEM_H
 #define ERC_ITEM_H
 
+#include <map>
 #include <optional>
 #include <rc_item.h>
 #include "sch_sheet_path.h"
@@ -178,6 +179,25 @@ public:
      */
     bool AuxItemHasSheetPath() { return m_auxItemSheet.has_value(); }
 
+    /**
+     * Record the sheet of an item on another sheet than the marker's.  Items without a
+     * recorded sheet are on the marker's sheet.
+     */
+    void SetItemSheetPath( const KIID& aItem, const SCH_SHEET_PATH& aSheet )
+    {
+        m_itemSheets[aItem] = aSheet;
+    }
+
+    /// The sheet recorded for an item, or nullptr when it is on the marker's sheet.
+    const SCH_SHEET_PATH* GetItemSheetPath( const KIID& aItem ) const
+    {
+        auto it = m_itemSheets.find( aItem );
+        return it == m_itemSheets.end() ? nullptr : &it->second;
+    }
+
+    /// The sheet of the item at aIndex as far as it is known: recorded, main or auxiliary.
+    std::optional<SCH_SHEET_PATH> GetItemSheetPath( size_t aIndex ) const;
+
 protected:
     /**
      * Resolve the affected-item description in the per-instance SCH_SHEET_PATH context
@@ -200,6 +220,9 @@ private:
 
     std::optional<SCH_SHEET_PATH> m_mainItemSheet;
     std::optional<SCH_SHEET_PATH> m_auxItemSheet;
+
+    /// Items on other sheets than the marker's, with their sheets.
+    std::map<KIID, SCH_SHEET_PATH> m_itemSheets;
 
     /// A list of all ERC_ITEM types which are valid error codes
     static std::vector<std::reference_wrapper<RC_ITEM>> allItemTypes;

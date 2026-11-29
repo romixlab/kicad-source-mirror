@@ -50,6 +50,7 @@
 #include <algorithm>
 #include <set>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 
@@ -96,16 +97,20 @@ wxString relativeToProject( const wxString& aFile, const wxString& aProjectDir )
 }
 
 
-/// Where a violation's marker goes.
-/// Items a marker keeps besides its anchor; KiCad draws a line from the selected marker to each.
+/// Items a marker keeps on its own sheet; KiCad draws a line from the selected marker to each.
 constexpr size_t BERC_MARKER_ITEMS_MAX = 16;
 
-/// Where a marker goes, and the items on that sheet its finding names.
+/// Items a marker keeps on other sheets; the selected marker shows a badge for each such sheet.
+constexpr size_t BERC_MARKER_OTHER_ITEMS_MAX = 16;
+
+/// Where a marker goes, the items on that sheet its finding names, and those on other sheets.
 struct ANCHOR
 {
     const SCH_SHEET_PATH*        sheet = nullptr;
     VECTOR2I                     pos;
     std::vector<const SCH_ITEM*> items;
+
+    std::vector<std::pair<const SCH_ITEM*, const SCH_SHEET_PATH*>> elsewhere;
 };
 
 /// A subject or location found in the schematic: the item, the sheet it is on, and whether it
@@ -348,7 +353,8 @@ int ERC_TESTER::TestBetterErc()
     int unplaced = 0;
 
     // The marker sits on the first part or pin, else at the first location in a sheet (one with a
-    // position first), else on the first net's driver.  It keeps every named item on its own sheet.
+    // position first), else on the first net's driver.  It keeps the named items on its own sheet
+    // and, with their sheets, those on other sheets.
     auto anchorOf =
             [&]( const berc::Violation& aViolation ) -> ANCHOR
             {
@@ -411,7 +417,8 @@ int ERC_TESTER::TestBetterErc()
                 ANCHOR anchor;
 
                 // The anchor's own item goes first: KiCad takes the first item as the main one.
-                // Named nets point at their driver on the marker's sheet nearest the marker.
+                // Named nets point at their driver on the marker's sheet nearest the marker; a net
+                // with none there, at its driver on the first sheet that has one.
                 auto keepItemsOn =
                         [&]( const SCH_SHEET_PATH& aSheet, const SCH_ITEM* aFirst )
                         {
@@ -422,12 +429,17 @@ int ERC_TESTER::TestBetterErc()
                                 if( fromRust( subject.kind ) != wxS( "net" ) )
                                     continue;
 
-                                if( PLACED p = netDriver( fromRust( subject.name ), &aSheet,
-                                                          anchor.pos, placed );
-                                    p.item )
+                                PLACED p = netDriver( fromRust( subject.name ), &aSheet,
+                                                      anchor.pos, placed );
+
+                                if( !p.item )
                                 {
-                                    placed.push_back( p );
+                                    p = netDriver( fromRust( subject.name ), nullptr, VECTOR2I(),
+                                                   placed );
                                 }
+
+                                if( p.item )
+                                    placed.push_back( p );
                             }
 
                             if( aFirst )
@@ -442,6 +454,21 @@ int ERC_TESTER::TestBetterErc()
                                 {
                                     anchor.items.push_back( p.item );
                                 }
+                            }
+
+                            for( const PLACED& p : placed )
+                            {
+                                if( *p.sheet == aSheet
+                                    || anchor.elsewhere.size() >= BERC_MARKER_OTHER_ITEMS_MAX
+                                    || std::find( anchor.items.begin(), anchor.items.end(), p.item )
+                                               != anchor.items.end()
+                                    || std::any_of( anchor.elsewhere.begin(), anchor.elsewhere.end(),
+                                                    [&]( const auto& e ) { return e.first == p.item; } ) )
+                                {
+                                    continue;
+                                }
+
+                                anchor.elsewhere.emplace_back( p.item, p.sheet );
                             }
                         };
 
@@ -520,6 +547,12 @@ int ERC_TESTER::TestBetterErc()
 
                 for( const SCH_ITEM* item : aAnchor.items )
                     ercItem->AddItem( const_cast<SCH_ITEM*>( item ) );
+
+                for( const auto& [item, sheet] : aAnchor.elsewhere )
+                {
+                    ercItem->AddItem( const_cast<SCH_ITEM*>( item ) );
+                    ercItem->SetItemSheetPath( item->m_Uuid, *sheet );
+                }
 
                 ercItem->SetSheetSpecificPath( *aAnchor.sheet );
                 ercItem->SetItemsSheetPaths( *aAnchor.sheet );

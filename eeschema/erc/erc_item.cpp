@@ -442,7 +442,7 @@ void ERC_TREE_MODEL::GetValue( wxVariant& aVariant, wxDataViewItem const& aItem,
     wxString                  msg;
 
     auto getItemDesc =
-            [&]( EDA_ITEM* aCurrItem, SCH_SHEET_PATH& aSheet )
+            [&]( EDA_ITEM* aCurrItem, SCH_SHEET_PATH aSheet )
             {
                 SCH_SHEET_PATH curSheet = schEditFrame->GetCurrentSheet();
                 wxString       desc;
@@ -466,6 +466,13 @@ void ERC_TREE_MODEL::GetValue( wxVariant& aVariant, wxDataViewItem const& aItem,
                 }
 
                 return desc;
+            };
+
+    // An item's own sheet when known, else the sheet shown now.
+    auto sheetOf =
+            [&]( size_t aIndex )
+            {
+                return ercItem->GetItemSheetPath( aIndex ).value_or( schEditFrame->GetCurrentSheet() );
             };
 
     switch( node->m_Type )
@@ -511,31 +518,26 @@ void ERC_TREE_MODEL::GetValue( wxVariant& aVariant, wxDataViewItem const& aItem,
         else
         {
             msg = getItemDesc( schEditFrame->ResolveItem( ercItem->GetMainItemID() ),
-                               ercItem->MainItemHasSheetPath() ? ercItem->GetMainItemSheetPath()
-                                                               : schEditFrame->GetCurrentSheet() );
+                               sheetOf( 0 ) );
         }
 
         break;
 
     case RC_TREE_NODE::AUX_ITEM:
-        msg = getItemDesc( schEditFrame->ResolveItem( ercItem->GetAuxItemID() ),
-                           ercItem->AuxItemHasSheetPath() ? ercItem->GetAuxItemSheetPath()
-                                                          : schEditFrame->GetCurrentSheet() );
+        msg = getItemDesc( schEditFrame->ResolveItem( ercItem->GetAuxItemID() ), sheetOf( 1 ) );
         break;
 
     case RC_TREE_NODE::AUX_ITEM2:
-        msg = getItemDesc( schEditFrame->ResolveItem( ercItem->GetAuxItem2ID() ),
-                           schEditFrame->GetCurrentSheet() );
+        msg = getItemDesc( schEditFrame->ResolveItem( ercItem->GetAuxItem2ID() ), sheetOf( 2 ) );
         break;
 
     case RC_TREE_NODE::AUX_ITEM3:
-        msg = getItemDesc( schEditFrame->ResolveItem( ercItem->GetAuxItem3ID() ),
-                           schEditFrame->GetCurrentSheet() );
+        msg = getItemDesc( schEditFrame->ResolveItem( ercItem->GetAuxItem3ID() ), sheetOf( 3 ) );
         break;
 
     case RC_TREE_NODE::MORE_ITEM:
         msg = getItemDesc( schEditFrame->ResolveItem( ercItem->GetIDs().at( node->m_ItemIndex ) ),
-                           schEditFrame->GetCurrentSheet() );
+                           sheetOf( node->m_ItemIndex ) );
         break;
 
     case RC_TREE_NODE::COMMENT:
@@ -559,8 +561,13 @@ wxString ERC_ITEM::getItemDescription( EDA_ITEM* aItem, int aIndex,
     SCH_ITEM*  schItem = dynamic_cast<SCH_ITEM*>( aItem );
     SCHEMATIC* sch     = schItem ? schItem->Schematic() : nullptr;
 
-    const std::optional<SCH_SHEET_PATH>& itemSheet = ( aIndex == 0 ) ? m_mainItemSheet
-                                                                     : m_auxItemSheet;
+    std::optional<SCH_SHEET_PATH> itemSheet = ( aIndex == 0 ) ? m_mainItemSheet : m_auxItemSheet;
+
+    if( aIndex >= 0 && aIndex < (int) m_ids.size() )
+    {
+        if( const SCH_SHEET_PATH* recorded = GetItemSheetPath( m_ids[aIndex] ) )
+            itemSheet = *recorded;
+    }
 
     if( !sch || !itemSheet.has_value() || sch->CurrentSheet() == *itemSheet )
         return RC_ITEM::getItemDescription( aItem, aIndex, aUnitsProvider );
@@ -580,6 +587,24 @@ wxString ERC_ITEM::getItemDescription( EDA_ITEM* aItem, int aIndex,
     savedSheet.UpdateAllScreenReferences();
 
     return desc;
+}
+
+
+std::optional<SCH_SHEET_PATH> ERC_ITEM::GetItemSheetPath( size_t aIndex ) const
+{
+    if( aIndex >= m_ids.size() )
+        return std::nullopt;
+
+    if( const SCH_SHEET_PATH* recorded = GetItemSheetPath( m_ids[aIndex] ) )
+        return *recorded;
+
+    if( aIndex == 0 && m_mainItemSheet )
+        return m_mainItemSheet;
+
+    if( aIndex == 1 && m_auxItemSheet )
+        return m_auxItemSheet;
+
+    return std::nullopt;
 }
 
 
