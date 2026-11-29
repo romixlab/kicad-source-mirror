@@ -30,6 +30,10 @@
 #include <sch_item.h>
 #include <marker_base.h>
 
+#include <memory>
+#include <optional>
+#include <vector>
+
 
 class SCH_MARKER : public SCH_ITEM, public MARKER_BASE
 {
@@ -83,6 +87,36 @@ public:
 
     /// The items of this marker found on the sheet shown now, in the order the marker lists them.
     std::vector<SCH_ITEM*> GetItemsOnCurrentSheet() const;
+
+    /// A badge beside the selected marker for another sheet holding items of its finding.
+    struct SHEET_BADGE
+    {
+        SCH_SHEET_PATH sheet;
+        wxString       text;
+        BOX2I          box;
+        bool           back = false;   ///< Leads back to the marker this stand-in shows
+    };
+
+    /// The marker's badges, one per other sheet holding its items, stacked right of it.
+    std::vector<SHEET_BADGE> GetSheetBadges() const;
+
+    /// The size of a badge's text, and its stroke width.
+    static int BadgeTextSize();
+    static int BadgeTextThickness();
+
+    /**
+     * A marker that shows aSource's finding on aSheet: lines to its items there and badges to
+     * the other sheets, one of them back to the marker it stands for.  It goes only into the
+     * view, never into a screen, so it is not saved.
+     */
+    static std::unique_ptr<SCH_MARKER> CreateStandIn( const SCH_MARKER& aSource,
+                                                      const SCH_SHEET_PATH& aSheet );
+
+    bool IsStandIn() const { return m_standInFor.has_value(); }
+
+    /// The marker a stand-in shows, and its sheet.
+    const KIID&           GetStandInFor() const { return *m_standInFor; }
+    const SCH_SHEET_PATH& GetStandInForSheet() const { return m_standInForSheet; }
 
     // Geometric transforms (used in block operations):
 
@@ -153,7 +187,19 @@ protected:
 
     KIGFX::COLOR4D getColor() const override;
 
+    /// The sheet the marker is shown on: its own when it has one, else the one shown now.
+    std::optional<SCH_SHEET_PATH> homeSheet() const;
+
+    /// The sheet of the item at aIndex: the one recorded for it, else the marker's own.
+    std::optional<SCH_SHEET_PATH> itemSheet( size_t aIndex ) const;
+
+    /// How far the marker reaches from its tip while it spins.
+    int spinRadius() const;
+
     bool m_isLegacyMarker; ///< True if marker was deserialized from a file version < 20230121.
+
+    std::optional<KIID> m_standInFor;      ///< A stand-in's marker
+    SCH_SHEET_PATH      m_standInForSheet; ///< and that marker's sheet
 };
 
 #endif // TYPE_SCH_MARKER_H_

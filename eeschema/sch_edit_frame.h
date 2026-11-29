@@ -869,6 +869,22 @@ public:
     /// Go to an ERC marker on its sheet, highlight it and select it in an open ERC dialog.
     void FocusOnErcMarker( SCH_MARKER* aMarker, const SCH_SHEET_PATH& aSheet );
 
+    /// Take the stand-in out of the view and drop it.
+    void dropErcStandIn();
+
+    /**
+     * Go to aSheet and show there the items of aMarker's finding, through a stand-in marker
+     * with a badge back to aMarker.  The stand-in lives in the view only, until the sheet shown
+     * changes.
+     */
+    void ShowErcMarkerItemsOn( const SCH_MARKER& aMarker, const SCH_SHEET_PATH& aSheet );
+
+    /**
+     * Follow the sheet badge at aPos of a selected ERC marker or of the stand-in.
+     * @return true when there was one there.
+     */
+    bool FollowErcMarkerBadge( const VECTOR2I& aPos );
+
     DIALOG_SYMBOL_FIELDS_TABLE* GetSymbolFieldsTableDialog();
 
     wxGenericTreeCtrl* GetNetNavigator();
@@ -1094,6 +1110,7 @@ private:
     ERC_STATUS_PANEL*           m_ercStatus;            ///< The ERC counters in the status bar
     bool                        m_ercStatusPending;     ///< A recount is queued
     bool                        m_ercHasRun;            ///< ERC ran since the schematic was opened
+    std::unique_ptr<SCH_MARKER> m_ercStandIn;           ///< ShowErcMarkerItemsOn's, in the view only
     DIALOG_BOOK_REPORTER*       m_diffSymbolDialog;
     HIERARCHY_PANE*             m_hierarchy;
     DIALOG_SYMBOL_FIELDS_TABLE* m_symbolFieldsTableDialog;

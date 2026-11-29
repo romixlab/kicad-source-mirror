@@ -651,6 +651,7 @@ void SCH_EDIT_FRAME::OnCrossProbeFlashTimer( wxTimerEvent& aEvent )
 SCH_EDIT_FRAME::~SCH_EDIT_FRAME()
 {
     m_markerSpinTimer.Stop();
+    dropErcStandIn();
 
     // Ensure that teardowns without doCloseWindow are fully unregistered
     if( m_schematic )
@@ -1501,6 +1502,99 @@ void SCH_EDIT_FRAME::FocusOnErcMarker( SCH_MARKER* aMarker, const SCH_SHEET_PATH
 
     RedrawScreen( aMarker->GetPosition(), false );
     GetCanvas()->Refresh();
+}
+
+
+void SCH_EDIT_FRAME::dropErcStandIn()
+{
+    if( !m_ercStandIn )
+        return;
+
+    if( GetCanvas() && GetCanvas()->GetView()->HasItem( m_ercStandIn.get() ) )
+        GetCanvas()->GetView()->Remove( m_ercStandIn.get() );
+
+    m_ercStandIn.reset();
+}
+
+
+void SCH_EDIT_FRAME::ShowErcMarkerItemsOn( const SCH_MARKER& aMarker, const SCH_SHEET_PATH& aSheet )
+{
+    // Made before the sheet changes: that drops the old stand-in, which aMarker may be.
+    std::unique_ptr<SCH_MARKER> standIn = SCH_MARKER::CreateStandIn( aMarker, aSheet );
+    SCH_SHEET_PATH              sheet = aSheet;
+
+    if( sheet != GetCurrentSheet() )
+        GetToolManager()->RunAction<SCH_SHEET_PATH*>( SCH_ACTIONS::changeSheet, &sheet );
+    else
+        dropErcStandIn();
+
+    KIGFX::VIEW* view = GetCanvas()->GetView();
+
+    m_ercStandIn = std::move( standIn );
+    m_ercStandIn->SetBrightened();
+    view->Add( m_ercStandIn.get() );
+
+    // Everything it points at in sight: centred, zoomed out only when it does not fit.
+    BOX2I bbox = m_ercStandIn->ViewBBox();
+    bbox.Inflate( bbox.GetWidth() / 10, bbox.GetHeight() / 10 );
+
+    BOX2D shown = view->GetViewport();
+
+    if( shown.GetWidth() >= bbox.GetWidth() && shown.GetHeight() >= bbox.GetHeight() )
+        view->SetCenter( bbox.Centre() );
+    else
+        view->SetViewport( BOX2D( bbox.GetOrigin(), bbox.GetSize() ) );
+
+    GetCanvas()->ForceRefresh();
+}
+
+
+bool SCH_EDIT_FRAME::FollowErcMarkerBadge( const VECTOR2I& aPos )
+{
+    std::vector<SCH_MARKER*> markers;
+
+    if( m_ercStandIn && GetCanvas()->GetView()->HasItem( m_ercStandIn.get() ) )
+        markers.push_back( m_ercStandIn.get() );
+
+    if( SCH_SELECTION_TOOL* selTool = m_toolManager->GetTool<SCH_SELECTION_TOOL>() )
+    {
+        for( EDA_ITEM* item : selTool->GetSelection() )
+        {
+            if( item->Type() == SCH_MARKER_T )
+                markers.push_back( static_cast<SCH_MARKER*>( item ) );
+        }
+    }
+
+    for( SCH_MARKER* marker : markers )
+    {
+        for( const SCH_MARKER::SHEET_BADGE& badge : marker->GetSheetBadges() )
+        {
+            if( !badge.box.Contains( aPos ) )
+                continue;
+
+            SCH_SHEET_PATH sheet = badge.sheet;
+
+            if( badge.back )
+            {
+                KIID origin = marker->GetStandInFor();
+
+                for( SCH_ITEM* item : sheet.LastScreen()->Items().OfType( SCH_MARKER_T ) )
+                {
+                    if( item->m_Uuid == origin )
+                    {
+                        FocusOnErcMarker( static_cast<SCH_MARKER*>( item ), sheet );
+                        return true;
+                    }
+                }
+            }
+
+            // The marker is gone after a new ERC run: its stand-in still shows the items.
+            ShowErcMarkerItemsOn( *marker, sheet );
+            return true;
+        }
+    }
+
+    return false;
 }
 
 
@@ -2499,6 +2593,8 @@ void SCH_EDIT_FRAME::UpdateItem( EDA_ITEM* aItem, bool isAddOrDelete, bool aUpda
 void SCH_EDIT_FRAME::DisplayCurrentSheet()
 {
     wxCHECK( m_toolManager, /* void */ );
+
+    dropErcStandIn();
 
     m_toolManager->RunAction( ACTIONS::cancelInteractive );
     m_toolManager->RunAction( ACTIONS::selectionClear );

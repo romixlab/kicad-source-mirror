@@ -3704,6 +3704,38 @@ void SCH_PAINTER::draw( const SCH_MARKER* aMarker, int aLayer )
             else
                 m_gal->DrawRectangle( box.GetOrigin(), box.GetEnd() );
         }
+
+        // Items on other sheets: a line to a rounded badge naming the sheet, which a click follows.
+        for( const SCH_MARKER::SHEET_BADGE& badge : aMarker->GetSheetBadges() )
+        {
+            const BOX2I& box = badge.box;
+            int          r = box.GetHeight() / 2;
+            VECTOR2I     a( box.GetLeft() + r, box.Centre().y );
+            VECTOR2I     b( box.GetRight() - r, box.Centre().y );
+
+            m_gal->SetIsStroke( true );
+            m_gal->SetStrokeColor( color );
+            m_gal->SetLineWidth( width );
+            drawLine( aMarker->GetPosition(), VECTOR2I( box.GetLeft(), box.Centre().y ),
+                      LINE_STYLE::DASH, false, width );
+
+            m_gal->SetIsFill( true );
+            m_gal->SetIsStroke( false );
+            m_gal->SetFillColor( color.WithAlpha( 0.25 ) );
+            m_gal->DrawSegment( a, b, box.GetHeight() );
+
+            TEXT_ATTRIBUTES attrs;
+            attrs.m_Font = KIFONT::FONT::GetFont();
+            attrs.m_Size = VECTOR2I( SCH_MARKER::BadgeTextSize(), SCH_MARKER::BadgeTextSize() );
+            attrs.m_StrokeWidth = SCH_MARKER::BadgeTextThickness();
+            attrs.m_Halign = GR_TEXT_H_ALIGN_CENTER;
+            attrs.m_Valign = GR_TEXT_V_ALIGN_CENTER;
+
+            m_gal->SetStrokeColor( color );
+            m_gal->SetFillColor( color );
+            m_gal->SetLineWidth( attrs.m_StrokeWidth );
+            strokeText( *m_gal, badge.text, box.Centre(), attrs, KIFONT::METRICS::Default() );
+        }
     }
 }
 

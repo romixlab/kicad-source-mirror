@@ -37,6 +37,9 @@
 #include <settings/color_settings.h>
 #include <erc/erc_item.h>
 #include <sch_screen.h>
+#include <sch_sheet.h>
+#include <sch_pin.h>
+#include <font/font.h>
 
 /// Factor to convert the maker unit shape to internal units:
 #define SCALING_FACTOR schIUScale.mmToIU( 0.15 )
@@ -366,6 +369,35 @@ const BOX2I SCH_MARKER::GetBoundingBox() const
 }
 
 
+std::optional<SCH_SHEET_PATH> SCH_MARKER::homeSheet() const
+{
+    std::shared_ptr<ERC_ITEM> ercItem = std::static_pointer_cast<ERC_ITEM>( GetRCItem() );
+
+    if( ercItem && ercItem->IsSheetSpecific() )
+        return ercItem->GetSpecificSheetPath();
+
+    if( Schematic() )
+        return Schematic()->CurrentSheet();
+
+    return std::nullopt;
+}
+
+
+std::optional<SCH_SHEET_PATH> SCH_MARKER::itemSheet( size_t aIndex ) const
+{
+    std::shared_ptr<ERC_ITEM> ercItem = std::static_pointer_cast<ERC_ITEM>( GetRCItem() );
+    std::vector<KIID>         ids = ercItem ? ercItem->GetIDs() : std::vector<KIID>();
+
+    if( aIndex < ids.size() )
+    {
+        if( const SCH_SHEET_PATH* recorded = ercItem->GetItemSheetPath( ids[aIndex] ) )
+            return *recorded;
+    }
+
+    return homeSheet();
+}
+
+
 std::vector<SCH_ITEM*> SCH_MARKER::GetItemsOnCurrentSheet() const
 {
     std::vector<SCH_ITEM*> items;
@@ -374,13 +406,14 @@ std::vector<SCH_ITEM*> SCH_MARKER::GetItemsOnCurrentSheet() const
         return items;
 
     const SCH_SHEET_PATH& sheet = Schematic()->CurrentSheet();
+    std::vector<KIID>     ids = GetRCItem()->GetIDs();
 
-    for( const KIID& id : GetRCItem()->GetIDs() )
+    for( size_t i = 0; i < ids.size(); ++i )
     {
-        if( id == niluuid )
+        if( ids[i] == niluuid || itemSheet( i ) != sheet )
             continue;
 
-        if( SCH_ITEM* item = sheet.ResolveItem( id ) )
+        if( SCH_ITEM* item = sheet.ResolveItem( ids[i] ) )
             items.push_back( item );
     }
 
@@ -388,12 +421,142 @@ std::vector<SCH_ITEM*> SCH_MARKER::GetItemsOnCurrentSheet() const
 }
 
 
-const BOX2I SCH_MARKER::ViewBBox() const
+int SCH_MARKER::BadgeTextSize()
+{
+    return schIUScale.MilsToIU( 50 );
+}
+
+
+int SCH_MARKER::BadgeTextThickness()
+{
+    return schIUScale.MilsToIU( 8 );
+}
+
+
+std::vector<SCH_MARKER::SHEET_BADGE> SCH_MARKER::GetSheetBadges() const
+{
+    std::vector<SHEET_BADGE> badges;
+    std::optional<SCH_SHEET_PATH> home = homeSheet();
+
+    if( !home || !GetRCItem() )
+        return badges;
+
+    std::vector<KIID> ids = GetRCItem()->GetIDs();
+
+    // One badge per other sheet, in the order the marker first names an item there.
+    for( size_t i = 0; i < ids.size(); ++i )
+    {
+        std::optional<SCH_SHEET_PATH> sheet = itemSheet( i );
+
+        if( ids[i] == niluuid || !sheet || *sheet == *home || !sheet->ResolveItem( ids[i] )
+            || std::any_of( badges.begin(), badges.end(),
+                            [&]( const SHEET_BADGE& b ) { return b.sheet == *sheet; } ) )
+        {
+            continue;
+        }
+
+        SHEET_BADGE badge;
+        badge.sheet = *sheet;
+        badge.back = IsStandIn() && *sheet == m_standInForSheet;
+
+        wxString page = sheet->GetPageNumber();
+        wxString name = sheet->size() > 1 ? sheet->Last()->GetName() : wxString();
+
+        // A long sheet name would push the badge far off; the page number is what leads there.
+        if( name.length() > 20 )
+            name = name.Left( 19 ) + wxT( "\u2026" );
+
+        if( badge.back )
+            badge.text = wxString::Format( _( "Back to page %s" ), page );
+        else if( name.IsEmpty() )
+            badge.text = wxString::Format( _( "Page %s" ), page );
+        else
+            badge.text = wxString::Format( _( "Page %s: %s" ), page, name );
+
+        badges.push_back( badge );
+    }
+
+    if( badges.empty() )
+        return badges;
+
+    // Stacked downwards, right of the circle the spinning marker sweeps.
+    int            size = BadgeTextSize();
+    int            height = size * 2;
+    int            gap = size / 2;
+    KIFONT::FONT*  font = KIFONT::FONT::GetFont();
+    int            left = GetPosition().x + spinRadius() + schIUScale.MilsToIU( 100 );
+    int            top = GetPosition().y - spinRadius();
+
+    for( SHEET_BADGE& badge : badges )
+    {
+        VECTOR2I extents = font->StringBoundaryLimits( badge.text, VECTOR2I( size, size ),
+                                                       BadgeTextThickness(), false, false,
+                                                       KIFONT::METRICS::Default() );
+
+        badge.box = BOX2I( VECTOR2I( left, top ), VECTOR2I( extents.x + height, height ) );
+        top += height + gap;
+    }
+
+    return badges;
+}
+
+
+std::unique_ptr<SCH_MARKER> SCH_MARKER::CreateStandIn( const SCH_MARKER& aSource,
+                                                      const SCH_SHEET_PATH& aSheet )
+{
+    std::shared_ptr<ERC_ITEM> source = std::static_pointer_cast<ERC_ITEM>( aSource.GetRCItem() );
+    std::shared_ptr<ERC_ITEM> ercItem = std::make_shared<ERC_ITEM>( *source );
+    std::vector<KIID>         ids = source->GetIDs();
+    VECTOR2I                  pos;
+    bool                      placed = false;
+
+    // Every item gets its sheet written down: the stand-in's own sheet is another one.
+    for( size_t i = 0; i < ids.size(); ++i )
+    {
+        std::optional<SCH_SHEET_PATH> sheet = aSource.itemSheet( i );
+
+        if( !sheet )
+            continue;
+
+        ercItem->SetItemSheetPath( ids[i], *sheet );
+
+        // It sits on the first of its items on aSheet, as better_erc's markers sit on theirs.
+        if( !placed && *sheet == aSheet )
+        {
+            if( SCH_ITEM* item = aSheet.ResolveItem( ids[i] ) )
+            {
+                pos = item->Type() == SCH_PIN_T ? item->GetPosition()
+                                                : item->GetBoundingBox().Centre();
+                placed = true;
+            }
+        }
+    }
+
+    ercItem->SetSheetSpecificPath( aSheet );
+
+    auto standIn = std::make_unique<SCH_MARKER>( ercItem, pos );
+    standIn->SetParent( aSheet.LastScreen() );
+    standIn->SetExcluded( aSource.IsExcluded(), aSource.GetComment() );
+
+    if( aSource.IsStandIn() )
+    {
+        standIn->m_standInFor = aSource.GetStandInFor();
+        standIn->m_standInForSheet = aSource.GetStandInForSheet();
+    }
+    else
+    {
+        standIn->m_standInFor = aSource.m_Uuid;
+        standIn->m_standInForSheet = aSource.homeSheet().value_or( aSheet );
+    }
+
+    return standIn;
+}
+
+
+int SCH_MARKER::spinRadius() const
 {
     BOX2I bbox = GetBoundingBox();
-
-    // A spinning marker sweeps a circle about its tip.
-    int radius = 0;
+    int   radius = 0;
 
     for( const VECTOR2I& corner : { bbox.GetOrigin(), bbox.GetEnd(),
                                     VECTOR2I( bbox.GetLeft(), bbox.GetBottom() ),
@@ -402,11 +565,25 @@ const BOX2I SCH_MARKER::ViewBBox() const
         radius = std::max( radius, KiROUND( ( corner - GetPosition() ).EuclideanNorm() ) );
     }
 
+    return radius;
+}
+
+
+const BOX2I SCH_MARKER::ViewBBox() const
+{
+    BOX2I bbox = GetBoundingBox();
+
+    // A spinning marker sweeps a circle about its tip.
+    int radius = spinRadius();
+
     bbox.Merge( BOX2I( GetPosition() - VECTOR2I( radius, radius ),
                        VECTOR2I( 2 * radius, 2 * radius ) ) );
 
     for( SCH_ITEM* item : GetItemsOnCurrentSheet() )
         bbox.Merge( item->GetBoundingBox() );
+
+    for( const SHEET_BADGE& badge : GetSheetBadges() )
+        bbox.Merge( badge.box );
 
     return bbox;
 }

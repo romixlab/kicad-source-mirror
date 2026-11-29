@@ -540,8 +540,14 @@ int SCH_SELECTION_TOOL::Main( const TOOL_EVENT& aEvent )
 
             m_disambiguateTimer.Stop();
 
+            // A click on the sheet badge of a selected ERC marker goes to that sheet.
             if( SCH_EDIT_FRAME* schframe = dynamic_cast<SCH_EDIT_FRAME*>( m_frame ) )
+            {
+                if( !hasModifier() && schframe->FollowErcMarkerBadge( evt->Position() ) )
+                    continue;
+
                 schframe->ClearFocus();
+            }
 
             // Collect items at the clicked location (doesn't select them yet)
             SCH_COLLECTOR                collector;

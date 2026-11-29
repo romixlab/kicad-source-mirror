@@ -928,6 +928,24 @@ void DIALOG_ERC::OnERCItemSelected( wxDataViewEvent& aEvent )
 
         WINDOW_THAWER thawer( m_parent );
 
+        // An item on another sheet than its marker's: shown there with the finding's other
+        // items and a badge back to the marker.
+        if( node && node->m_RcItem )
+        {
+            std::shared_ptr<ERC_ITEM> ercItem = std::static_pointer_cast<ERC_ITEM>( node->m_RcItem );
+            SCH_MARKER* marker = static_cast<SCH_MARKER*>( ercItem->GetParent() );
+
+            if( const SCH_SHEET_PATH* itemSheet = ercItem->GetItemSheetPath( itemID );
+                itemSheet && marker && node->m_Type != RC_TREE_NODE::MARKER )
+            {
+                m_parent->ShowErcMarkerItemsOn( *marker, *itemSheet );
+                m_parent->FocusOnItem( item, m_scroll_on_crossprobe );
+                redrawDrawPanel();
+                aEvent.Skip();
+                return;
+            }
+        }
+
         if( !sheet.empty() && sheet != m_parent->GetCurrentSheet() )
         {
             m_parent->GetToolManager()->RunAction<SCH_SHEET_PATH*>( SCH_ACTIONS::changeSheet, &sheet );
