@@ -354,17 +354,30 @@ int ERC_TESTER::TestBetterErc()
             {
                 std::vector<PLACED> placed;
 
+                // What the finding is about, then what its message names besides: KiCad links to both.
+                std::vector<const berc::Subject*> named;
+
+                for( const berc::Subject& subject : aViolation.subjects )
+                    named.push_back( &subject );
+
+                for( const berc::Subject& subject : aViolation.related )
+                    named.push_back( &subject );
+
                 // A part whose pin is named too would only add a line to the middle of its body.
                 std::set<wxString> partsWithPins;
 
-                for( const berc::Subject& subject : aViolation.subjects )
+                for( const berc::Subject* subjectp : named )
                 {
+                    const berc::Subject& subject = *subjectp;
+
                     if( fromRust( subject.kind ) == wxS( "pin" ) )
                         partsWithPins.insert( fromRust( subject.name ).BeforeFirst( '.' ) );
                 }
 
-                for( const berc::Subject& subject : aViolation.subjects )
+                for( const berc::Subject* subjectp : named )
                 {
+                    const berc::Subject& subject = *subjectp;
+
                     if( fromRust( subject.kind ) == wxS( "part" )
                         && partsWithPins.count( fromRust( subject.name ) ) )
                     {
@@ -402,8 +415,10 @@ int ERC_TESTER::TestBetterErc()
                 auto keepItemsOn =
                         [&]( const SCH_SHEET_PATH& aSheet, const SCH_ITEM* aFirst )
                         {
-                            for( const berc::Subject& subject : aViolation.subjects )
+                            for( const berc::Subject* subjectp : named )
                             {
+                                const berc::Subject& subject = *subjectp;
+
                                 if( fromRust( subject.kind ) != wxS( "net" ) )
                                     continue;
 
