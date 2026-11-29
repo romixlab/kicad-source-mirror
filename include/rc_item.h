@@ -306,6 +306,11 @@ public:
 
     void ExpandAll();
 
+    /**
+     * Widen or narrow the column to the view's width after a resize, so wrapped rows fit it again.
+     */
+    void FitColumnToView();
+
     void PrevMarker();
     void NextMarker();
     void SelectMarker( const MARKER_BASE* aMarker );

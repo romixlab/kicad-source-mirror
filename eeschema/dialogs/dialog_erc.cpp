@@ -138,6 +138,17 @@ DIALOG_ERC::DIALOG_ERC( SCH_EDIT_FRAME* parent ) :
 
     // Prevent RTL locales from mirroring the text in the data views
     m_markerDataView->SetLayoutDirection( wxLayout_LeftToRight );
+
+    // Messages wrap to the list's width: follow it when the dialog is resized
+    m_markerDataView->Bind( wxEVT_SIZE,
+                            [this]( wxSizeEvent& aEvent )
+                            {
+                                aEvent.Skip();
+                                CallAfter( [this]()
+                                           {
+                                               m_markerTreeModel->FitColumnToView();
+                                           } );
+                            } );
     m_ignoredList->SetLayoutDirection( wxLayout_LeftToRight );
 
     m_ignoredList->InsertColumn( 0, wxEmptyString, wxLIST_FORMAT_LEFT, DEFAULT_SINGLE_COL_WIDTH );

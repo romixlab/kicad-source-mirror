@@ -25,6 +25,8 @@
 #include <wx/wupdlock.h>
 #include <wx/dataview.h>
 #include <wx/settings.h>
+
+#include <functional>
 #include <widgets/ui_common.h>
 #include <marker_base.h>
 #include <eda_draw_frame.h>
@@ -263,6 +265,103 @@ KIID RC_TREE_MODEL::ToUUID( wxDataViewItem aItem )
 }
 
 
+/**
+ * Draws an item's text wrapped at word boundaries to the column's width, one row as tall as its lines, so a long
+ * message reads whole instead of ending at the window's edge.
+ */
+class RC_WRAPPING_RENDERER : public wxDataViewCustomRenderer
+{
+public:
+    RC_WRAPPING_RENDERER() :
+            wxDataViewCustomRenderer( wxS( "string" ), wxDATAVIEW_CELL_INERT )
+    {}
+
+    wxSize GetSize() const override
+    {
+        int    lineHeight = GetTextExtent( wxS( "Ag" ) ).y;
+        size_t lines = std::max<size_t>( 1, wrap( wrapWidth() ).size() );
+
+        return wxSize( std::max( 1, GetOwner()->GetWidth() ), lineHeight * (int) lines + 2 );
+    }
+
+    bool GetValue( wxVariant& aValue ) const override
+    {
+        aValue = m_text;
+        return true;
+    }
+
+    bool SetValue( const wxVariant& aValue ) override
+    {
+        m_text = aValue.GetString();
+        return true;
+    }
+
+    bool Render( wxRect aRect, wxDC* aDC, int aState ) override
+    {
+        RenderBackground( aDC, aRect );
+        aRect.Deflate( 1 );
+
+        int lineHeight = GetTextExtent( wxS( "Ag" ) ).y;
+        // Wrap as GetSize() did, so the lines fill the height the row was given
+        int width = std::min( wrapWidth(), aRect.GetWidth() );
+        int y = 0;
+
+        for( const wxString& line : wrap( width ) )
+        {
+            wxRect lineRect( aRect.x, aRect.y + y, aRect.width, lineHeight );
+            RenderText( line, 0, lineRect, aDC, aState );
+            y += lineHeight;
+        }
+
+        return true;
+    }
+
+private:
+    /// The width the text wraps at: the column less room for the tree's indent and expander
+    int wrapWidth() const
+    {
+        return std::max( 100, GetOwner()->GetWidth() - INDENT_ROOM );
+    }
+
+    /// The text broken into lines no wider than aWidth, at spaces; a word wider than that stands alone
+    std::vector<wxString> wrap( int aWidth ) const
+    {
+        std::vector<wxString> lines;
+
+        for( const wxString& paragraph : wxSplit( m_text, '\n', '\0' ) )
+        {
+            wxString line;
+
+            for( const wxString& word : wxSplit( paragraph, ' ', '\0' ) )
+            {
+                wxString candidate = line.IsEmpty() ? word : line + wxS( " " ) + word;
+
+                if( !line.IsEmpty() && GetTextExtent( candidate ).x > aWidth )
+                {
+                    lines.push_back( line );
+                    line = word;
+                }
+                else
+                {
+                    line = candidate;
+                }
+            }
+
+            lines.push_back( line );
+        }
+
+        if( lines.empty() )
+            lines.emplace_back();
+
+        return lines;
+    }
+
+    static constexpr int INDENT_ROOM = 64;  ///< Two levels of tree indent and expander
+
+    wxString m_text;
+};
+
+
 RC_TREE_MODEL::RC_TREE_MODEL( EDA_DRAW_FRAME* aParentFrame, wxDataViewCtrl* aView ) :
         m_editFrame( aParentFrame ),
         m_view( aView ),
@@ -338,6 +437,33 @@ RC_TREE_NODE* RC_TREE_MODEL::markerOf( RC_TREE_NODE* aNode )
 RC_TREE_MODEL::~RC_TREE_MODEL()
 {
     clearTree();
+}
+
+
+void RC_TREE_MODEL::FitColumnToView()
+{
+    if( m_view->GetColumnCount() == 0 )
+        return;
+
+    int width = m_view->GetClientSize().GetWidth() - WX_DATAVIEW_WINDOW_PADDING;
+
+    if( width <= 0 || m_view->GetColumn( 0 )->GetWidth() == width )
+        return;
+
+    m_view->GetColumn( 0 )->SetWidth( width );
+
+    // Rows wrap to the column's width: have the view ask each row for its height again
+    std::function<void( RC_TREE_NODE* )> changed =
+            [&]( RC_TREE_NODE* aNode )
+            {
+                ItemChanged( ToItem( aNode ) );
+
+                for( RC_TREE_NODE* child : aNode->m_Children )
+                    changed( child );
+            };
+
+    for( RC_TREE_NODE* node : m_tree )
+        changed( node );
 }
 
 
@@ -442,7 +568,7 @@ void RC_TREE_MODEL::rebuildModel( std::shared_ptr<RC_ITEMS_PROVIDER> aProvider, 
     if( width <= 0 )
         width = 600;
 
-    m_view->AppendTextColumn( wxEmptyString, 0, wxDATAVIEW_CELL_INERT, width );
+    m_view->AppendColumn( new wxDataViewColumn( wxEmptyString, new RC_WRAPPING_RENDERER(), 0, width ) );
 
     ExpandAll();
 
