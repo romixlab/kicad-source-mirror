@@ -239,6 +239,7 @@ public:
         AUX_ITEM,
         AUX_ITEM2,
         AUX_ITEM3,
+        MORE_ITEM,   ///< An item past the fourth, at m_ItemIndex
         COMMENT
     };
 
@@ -263,6 +264,7 @@ public:
     NODE_TYPE                  m_Type;
     std::shared_ptr<RC_ITEM>   m_RcItem;     ///< nullptr for a GROUP
     wxString                   m_Label;      ///< A GROUP's heading
+    size_t                     m_ItemIndex = 0; ///< A MORE_ITEM's index in the RC_ITEM's items
 
     struct HANDLE
     {

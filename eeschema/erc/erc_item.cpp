@@ -533,6 +533,11 @@ void ERC_TREE_MODEL::GetValue( wxVariant& aVariant, wxDataViewItem const& aItem,
                            schEditFrame->GetCurrentSheet() );
         break;
 
+    case RC_TREE_NODE::MORE_ITEM:
+        msg = getItemDesc( schEditFrame->ResolveItem( ercItem->GetIDs().at( node->m_ItemIndex ) ),
+                           schEditFrame->GetCurrentSheet() );
+        break;
+
     case RC_TREE_NODE::COMMENT:
         if( marker )
             msg = marker->GetComment();

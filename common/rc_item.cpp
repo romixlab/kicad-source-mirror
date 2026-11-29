@@ -257,6 +257,7 @@ KIID RC_TREE_MODEL::ToUUID( wxDataViewItem aItem )
         case RC_TREE_NODE::AUX_ITEM:  return rc_item->GetAuxItemID();
         case RC_TREE_NODE::AUX_ITEM2: return rc_item->GetAuxItem2ID();
         case RC_TREE_NODE::AUX_ITEM3: return rc_item->GetAuxItem3ID();
+        case RC_TREE_NODE::MORE_ITEM: return rc_item->GetIDs().at( node->m_ItemIndex );
         case RC_TREE_NODE::GROUP:     break;
         }
     }
@@ -519,6 +520,18 @@ void RC_TREE_MODEL::rebuildTree( std::shared_ptr<RC_ITEMS_PROVIDER> aProvider, i
         if( rcItem->GetAuxItem3ID() != niluuid )
             n->m_Children.push_back( createNode( n, rcItem, RC_TREE_NODE::AUX_ITEM3 ) );
 
+        std::vector<KIID> ids = rcItem->GetIDs();
+
+        for( size_t i = 4; i < ids.size(); ++i )
+        {
+            if( ids[i] == niluuid )
+                continue;
+
+            RC_TREE_NODE* more = createNode( n, rcItem, RC_TREE_NODE::MORE_ITEM );
+            more->m_ItemIndex = i;
+            n->m_Children.push_back( more );
+        }
+
         if( MARKER_BASE* marker = rcItem->GetParent() )
         {
             if( marker->IsExcluded() && !marker->GetComment().IsEmpty() )
@@ -712,6 +725,10 @@ void RC_TREE_MODEL::GetValue( wxVariant& aVariant, wxDataViewItem const& aItem,
 
     case RC_TREE_NODE::AUX_ITEM3:
         item = m_editFrame->ResolveItem( rcItem->GetAuxItem3ID() );
+        break;
+
+    case RC_TREE_NODE::MORE_ITEM:
+        item = m_editFrame->ResolveItem( rcItem->GetIDs().at( node->m_ItemIndex ) );
         break;
 
     case RC_TREE_NODE::COMMENT:
