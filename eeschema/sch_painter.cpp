@@ -3706,13 +3706,20 @@ void SCH_PAINTER::draw( const SCH_MARKER* aMarker, int aLayer )
         }
 
         // Items on other sheets: a line to a rounded badge naming the sheet, which a click follows.
+        // OpenGL draws an item's primitives at one depth and keeps the first to reach a pixel, so
+        // each layer of the badge (border, face, text) is drawn a step nearer than the last.
         for( const SCH_MARKER::SHEET_BADGE& badge : aMarker->GetSheetBadges() )
         {
+            GAL_SCOPED_ATTRS scopedAttrs( *m_gal, GAL_SCOPED_ATTRS::ALL_ATTRS );
+
             const BOX2I& box = badge.box;
             int          r = box.GetHeight() / 2;
+            int          border = std::max( width, SCH_MARKER::BadgeTextThickness() / 2 );
             VECTOR2I     a( box.GetLeft() + r, box.Centre().y );
             VECTOR2I     b( box.GetRight() - r, box.Centre().y );
+            COLOR4D      face = color.Mix( m_schSettings.GetBackgroundColor(), 0.2 ).WithAlpha( 1.0 );
 
+            m_gal->SetIsFill( false );
             m_gal->SetIsStroke( true );
             m_gal->SetStrokeColor( color );
             m_gal->SetLineWidth( width );
@@ -3721,8 +3728,12 @@ void SCH_PAINTER::draw( const SCH_MARKER* aMarker, int aLayer )
 
             m_gal->SetIsFill( true );
             m_gal->SetIsStroke( false );
-            m_gal->SetFillColor( color.WithAlpha( 0.25 ) );
+            m_gal->SetFillColor( color.WithAlpha( 1.0 ) );
             m_gal->DrawSegment( a, b, box.GetHeight() );
+
+            m_gal->AdvanceDepth();
+            m_gal->SetFillColor( face );
+            m_gal->DrawSegment( a, b, box.GetHeight() - 2 * border );
 
             TEXT_ATTRIBUTES attrs;
             attrs.m_Font = KIFONT::FONT::GetFont();
@@ -3731,6 +3742,7 @@ void SCH_PAINTER::draw( const SCH_MARKER* aMarker, int aLayer )
             attrs.m_Halign = GR_TEXT_H_ALIGN_CENTER;
             attrs.m_Valign = GR_TEXT_V_ALIGN_CENTER;
 
+            m_gal->AdvanceDepth();
             m_gal->SetStrokeColor( color );
             m_gal->SetFillColor( color );
             m_gal->SetLineWidth( attrs.m_StrokeWidth );
