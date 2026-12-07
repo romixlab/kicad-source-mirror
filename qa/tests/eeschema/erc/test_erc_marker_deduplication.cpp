@@ -131,3 +131,43 @@ BOOST_FIXTURE_TEST_CASE( ERCMarkerDeduplicationMultinetclasses, ERC_MARKER_DEDUP
                          "Expected isolated_pin_label marker at (121.92, 77.47) mm was missing\n"
                                  << reportWriter.GetTextReport() );
 }
+
+
+// Two findings of one code at one position on one item, with different messages, are two
+// violations.  better_erc points every finding about a linked board at the connector that links
+// it, so several findings share code, position and item and differ only in their message.
+BOOST_FIXTURE_TEST_CASE( ERCMarkersDifferingOnlyInMessage, ERC_MARKER_DEDUP_FIXTURE )
+{
+    LOCALE_IO dummy;
+
+    KI_TEST::LoadSchematic( m_settingsManager, wxS( "netlists/multinetclasses/multinetclasses" ),
+                            m_schematic );
+
+    SCH_SHEET_LIST  sheets = m_schematic->BuildSheetListSortedByPageNumbers();
+    SCH_SHEET_PATH& root = sheets[0];
+    SCH_ITEM*       symbol = *root.LastScreen()->Items().OfType( SCH_SYMBOL_T ).begin();
+    BOOST_REQUIRE( symbol );
+
+    for( const wxString& message : { wxS( "[SHORT-1 #aaa] first" ), wxS( "[SHORT-5 #bbb] second" ) } )
+    {
+        std::shared_ptr<ERC_ITEM> ercItem = ERC_ITEM::Create( ERCE_BERC_ERROR );
+        ercItem->SetErrorMessage( message );
+        ercItem->AddItem( symbol );
+        ercItem->SetSheetSpecificPath( root );
+        ercItem->SetItemsSheetPaths( root );
+        root.LastScreen()->Append( new SCH_MARKER( std::move( ercItem ), symbol->GetPosition() ) );
+    }
+
+    SHEETLIST_ERC_ITEMS_PROVIDER errors( m_schematic.get() );
+    errors.SetSeverities( RPT_SEVERITY_ERROR | RPT_SEVERITY_WARNING );
+
+    int berc = 0;
+
+    for( int ii = 0; ii < errors.GetCount(); ++ii )
+    {
+        if( errors.GetItem( ii )->GetErrorCode() == ERCE_BERC_ERROR )
+            berc++;
+    }
+
+    BOOST_CHECK_EQUAL( berc, 2 );
+}

@@ -355,7 +355,18 @@ struct CompareMarkers
         const VECTOR2I& p2 = item2->GetPosition();
 
         if( p1 == p2 )
-            return item1->SerializeToString() < item2->SerializeToString();
+        {
+            // The serialized form holds the code and the items, not the message: findings of
+            // one code on one item that say different things are different violations.
+            wxString s1 = item1->SerializeToString();
+            wxString s2 = item2->SerializeToString();
+
+            if( s1 != s2 )
+                return s1 < s2;
+
+            return item1->GetRCItem()->GetErrorMessage( false )
+                   < item2->GetRCItem()->GetErrorMessage( false );
+        }
 
         // VECTOR2::operator< orders by squared magnitude, which is not a strict
         // weak ordering: mirrored points like (a, b) and (b, a) compare equal
