@@ -32,7 +32,9 @@ endif()
 
 file( STRINGS "${_berc_dir}/Cargo.toml" _berc_version_line REGEX "^version = " LIMIT_COUNT 1 )
 string( REGEX REPLACE "^version = \"([^\"]+)\".*" "\\1" BERC_VERSION "${_berc_version_line}" )
-add_compile_definitions( KICAD_BERC_VERSION="${BERC_VERSION}" )
+# Only the files that print the version include this header, so a new pin rebuilds only them.
+file( CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/berc_version.h"
+      CONTENT "#define KICAD_BERC_VERSION \"@BERC_VERSION@\"\n" @ONLY )
 
 message( STATUS "better_erc ${BERC_VERSION} from ${_berc_dir}" )
 

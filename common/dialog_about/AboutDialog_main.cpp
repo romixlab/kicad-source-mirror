@@ -43,6 +43,10 @@
 #include "aboutinfo.h"
 #include "dialog_about.h"
 
+#ifdef KICAD_BERC
+#include <berc_version.h>
+#endif
+
 
 WX_DEFINE_OBJARRAY( CONTRIBUTORS )
 
@@ -117,7 +121,7 @@ static void buildKicadAboutBanner( EDA_BASE_FRAME* aParent, ABOUT_APP_INFO& aInf
                       "creation of electronic schematics and printed circuit boards." )
                 << wxT( "</p>" );
 
-#ifdef KICAD_BERC_VERSION
+#ifdef KICAD_BERC
     description << wxT( "<p>" )
                 << wxString::Format( _( "VHRD build: KiCad with better_erc %s in the electrical "
                                         "rules check." ),

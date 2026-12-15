@@ -52,6 +52,10 @@ extern std::string GetCurlLibVersion();
 #include <kicad_build_version.h>
 #undef INCLUDE_KICAD_VERSION
 
+#ifdef KICAD_BERC
+#include <berc_version.h>
+#endif
+
 // Mutex for wxPlatformInfo
 static std::recursive_mutex s_platformInfoMutex;
 
@@ -208,7 +212,7 @@ wxString GetVersionInfoData( const wxString& aTitle, bool aHtml, bool aBrief )
     if( !aBrief )
         aMsg << indent4 << GetKicadCurlVersion() << eol;
 
-#ifdef KICAD_BERC_VERSION
+#ifdef KICAD_BERC
     aMsg << indent4 << "better_erc " << KICAD_BERC_VERSION << eol;
 #endif
 
