@@ -1086,9 +1086,20 @@ void DIALOG_ERC::OnERCItemRClick( wxDataViewEvent& aEvent )
                      _( "Violation severities can also be edited in Schematic Setup" ) );
     }
 
-    menu.Append( ID_SET_SEVERITY_TO_IGNORE,
-                 wxString::Format( _( "Ignore all '%s' violations" ), rcItem->GetErrorText( true ) ),
-                 _( "Violations will not be checked or reported" ) );
+    bool canIgnore = true;
+
+#ifdef KICAD_BERC
+    // better_erc's checks are turned off in berc.toml, not by ignoring a whole severity.
+    canIgnore = !IsBercCode( rcItem->GetErrorCode() );
+#endif
+
+    if( canIgnore )
+    {
+        menu.Append( ID_SET_SEVERITY_TO_IGNORE,
+                     wxString::Format( _( "Ignore all '%s' violations" ),
+                                       rcItem->GetErrorText( true ) ),
+                     _( "Violations will not be checked or reported" ) );
+    }
 
     menu.AppendSeparator();
 

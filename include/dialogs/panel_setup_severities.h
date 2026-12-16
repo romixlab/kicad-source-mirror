@@ -52,6 +52,9 @@ public:
 
     void ImportSettingsFrom( std::map<int, SEVERITY>& aSettings );
 
+    /// Take Ignore away from the choices of \a aErrorCode; \a aReason becomes its tooltip.
+    void DisableIgnore( int aErrorCode, const wxString& aReason );
+
 private:
     bool TransferDataToWindow() override;
     bool TransferDataFromWindow() override;

@@ -87,6 +87,7 @@ set( QA_EESCHEMA_SRCS
     erc/test_erc_lib_symbol_field_position.cpp
     erc/test_erc_footprint_filters.cpp
     erc/test_erc_text_var_issue24442.cpp
+    erc/test_erc_berc_severities.cpp
 
     test_annotation_refdes_tracker_units.cpp
     test_annotation_units_conflicts.cpp

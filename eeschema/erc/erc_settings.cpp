@@ -175,8 +175,20 @@ ERC_SETTINGS::ERC_SETTINGS( JSON_SETTINGS* aParent, const std::string& aPath ) :
 
                     std::string key( name.ToUTF8() );
 
-                    if( aJson.contains( key ) )
-                        m_ERCSeverities[code] = SeverityFromString( aJson[key] );
+                    if( !aJson.contains( key ) )
+                        continue;
+
+                    SEVERITY severity = SeverityFromString( aJson[key] );
+
+#ifdef KICAD_BERC
+                    // berc.toml turns better_erc's checks on and off, for berc check as well.
+                    // Ignoring a whole berc severity here would hide findings berc check reports;
+                    // projects saved while suggestions defaulted to Ignore carry that value.
+                    if( IsBercCode( code ) && severity == RPT_SEVERITY_IGNORE )
+                        continue;
+#endif
+
+                    m_ERCSeverities[code] = severity;
                 }
             },
             {} ) );
@@ -539,6 +551,14 @@ SEVERITY SHEETLIST_ERC_ITEMS_PROVIDER::markerSeverity( SCH_MARKER* aMarker ) con
 
     return m_schematic->ErcSettings().GetSeverity( aMarker->GetRCItem()->GetErrorCode() );
 }
+
+
+#ifdef KICAD_BERC
+bool IsBercCode( int aErrorCode )
+{
+    return aErrorCode >= ERCE_BERC_ERROR && aErrorCode <= ERCE_BERC_STYLE;
+}
+#endif
 
 
 ERC_MARKER_KIND ErcMarkerKind( int aErrorCode, SEVERITY aSeverity )

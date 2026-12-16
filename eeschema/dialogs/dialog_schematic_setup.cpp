@@ -29,6 +29,7 @@
 #include <panel_setup_formatting.h>
 #include <panel_setup_pinmap.h>
 #include <erc/erc_item.h>
+#include <erc/erc_settings.h>
 #include <panel_text_variables.h>
 #include <panel_bom_presets.h>
 #include <panel_embedded_files.h>
@@ -95,9 +96,21 @@ DIALOG_SCHEMATIC_SETUP::DIALOG_SCHEMATIC_SETUP( SCH_EDIT_FRAME* aFrame ) :
             [this]( wxWindow* aParent ) -> wxWindow*
             {
                 ERC_SETTINGS& ercSettings = m_frame->Schematic().ErcSettings();
-                return new PANEL_SETUP_SEVERITIES( aParent, ERC_ITEM::GetItemsWithSeverities(),
-                                                   ercSettings.m_ERCSeverities, m_pinToPinError.get(),
-                                                   true );
+                PANEL_SETUP_SEVERITIES* panel =
+                        new PANEL_SETUP_SEVERITIES( aParent, ERC_ITEM::GetItemsWithSeverities(),
+                                                    ercSettings.m_ERCSeverities,
+                                                    m_pinToPinError.get(), true );
+
+#ifdef KICAD_BERC
+                for( int code = ERCE_BERC_ERROR; code <= ERCE_BERC_STYLE; ++code )
+                {
+                    panel->DisableIgnore( code, _( "better_erc's checks are turned off in the "
+                                                   "project's berc.toml, which berc check reads "
+                                                   "too." ) );
+                }
+#endif
+
+                return panel;
             }, _( "Violation Severity" ) );
 
     m_pinMapPage = m_treebook->GetPageCount();

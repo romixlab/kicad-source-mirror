@@ -195,6 +195,16 @@ void PANEL_SETUP_SEVERITIES::checkReload()
 }
 
 
+void PANEL_SETUP_SEVERITIES::DisableIgnore( int aErrorCode, const wxString& aReason )
+{
+    if( wxRadioButton* button = buttonFor( aErrorCode, RPT_SEVERITY_IGNORE ) )
+    {
+        button->Disable();
+        button->SetToolTip( aReason );
+    }
+}
+
+
 void PANEL_SETUP_SEVERITIES::ImportSettingsFrom( std::map<int, SEVERITY>& aSettings )
 {
     for( const RC_ITEM& item : m_items )
@@ -206,7 +216,7 @@ void PANEL_SETUP_SEVERITIES::ImportSettingsFrom( std::map<int, SEVERITY>& aSetti
 
         wxRadioButton* button = buttonFor( errorCode, aSettings[ errorCode ] );
 
-        if( button )    // this entry must actually exist
+        if( button && button->IsEnabled() )    // this entry must actually exist
             button->SetValue( true );
     }
 

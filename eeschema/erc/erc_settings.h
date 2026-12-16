@@ -272,6 +272,11 @@ constexpr int ERC_MARKER_KIND_COUNT = 6;
 /// The kind of a marker of the given error code at the given severity.
 ERC_MARKER_KIND ErcMarkerKind( int aErrorCode, SEVERITY aSeverity );
 
+#ifdef KICAD_BERC
+/// Whether \a aErrorCode is one of better_erc's codes, which berc.toml turns on and off.
+bool IsBercCode( int aErrorCode );
+#endif
+
 /// The bit of a kind in a mask of kinds.
 constexpr int ErcKindBit( ERC_MARKER_KIND aKind )
 {
