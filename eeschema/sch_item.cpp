@@ -153,12 +153,12 @@ SCH_ITEM* SCH_ITEM::Duplicate( bool addToParentGroup, SCH_COMMIT* aCommit, bool 
     if( !doClone )
         const_cast<KIID&>( newItem->m_Uuid ) = KIID();
 
-    newItem->ClearFlags( SELECTED | BRIGHTENED );
+    newItem->ClearFlags( SELECTED | BRIGHTENED | HIGHLIGHT_BLINKS );
 
     newItem->RunOnChildren(
             []( SCH_ITEM* aChild )
             {
-                aChild->ClearFlags( SELECTED | BRIGHTENED );
+                aChild->ClearFlags( SELECTED | BRIGHTENED | HIGHLIGHT_BLINKS );
             },
             RECURSE_MODE::NO_RECURSE );
 

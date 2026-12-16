@@ -148,7 +148,7 @@ public:
     inline void SetBrightened() { SetFlags( BRIGHTENED ); }
 
     inline void ClearSelected() { ClearFlags( SELECTED ); }
-    inline void ClearBrightened() { ClearFlags( BRIGHTENED ); }
+    inline void ClearBrightened() { ClearFlags( BRIGHTENED | HIGHLIGHT_BLINKS ); }
 
     void SetModified();
 

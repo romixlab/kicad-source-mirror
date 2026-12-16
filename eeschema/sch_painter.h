@@ -127,6 +127,10 @@ private:
     bool isUnitAndConversionShown( const SCH_ITEM* aItem ) const;
 
     float getShadowWidth( bool aForHighlight ) const;
+
+    /// Whether to draw \a aItem brightened now: net highlighting blinks, other brightening does not.
+    bool isBrightened( const EDA_ITEM* aItem ) const;
+
     COLOR4D getRenderColor( const SCH_ITEM* aItem, int aLayer, bool aDrawingShadows,
                             bool aDimmed = false, bool aIgnoreNets = false ) const;
     KIFONT::FONT* getFont( const EDA_TEXT* aText ) const;

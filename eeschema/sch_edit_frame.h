@@ -128,6 +128,10 @@ private:
 };
 
 
+/// How long a highlighted net stays bright, then normal, when it blinks \a aBlinksPerSecond times.
+int NetBlinkHalfPeriodMs( double aBlinksPerSecond );
+
+
 /**
  * Schematic editor (Eeschema) main window.
  */
@@ -1081,6 +1085,10 @@ private:
     /// Turn the shown sheet's ERC markers a step, or square them when spinning is off.
     void onMarkerSpinTimer( wxTimerEvent& aEvent );
 
+    /// Flip the highlighted net between bright and normal, or leave it bright when it is not to
+    /// blink (highlight_blink off, no net highlighted, window hidden).
+    void onNetBlinkTimer( wxTimerEvent& aEvent );
+
 private:
     // The schematic editor control class should be able to access some internal
     // functions of the editor frame.
@@ -1133,6 +1141,7 @@ private:
     static constexpr int        MARKER_SPIN_TICK_MS = 40;    ///< One spin step, 25 per second
     static constexpr int        MARKER_SPIN_TURN_MS = 2000;  ///< One whole turn
     wxTimer                     m_markerSpinTimer;           ///< Turns ERC markers (spin_erc_markers)
+    wxTimer                     m_netBlinkTimer;             ///< Blinks the net highlight (highlight_blink)
     bool                        m_show_search;
     bool                        m_highlightedConnChanged;
 

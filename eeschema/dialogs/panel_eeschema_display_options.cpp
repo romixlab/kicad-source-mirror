@@ -30,6 +30,8 @@
 #include <widgets/ui_common.h>
 #include <widgets/font_choice.h>
 
+#include <wx/gbsizer.h>
+
 // The "official" name of the building Kicad stroke font (always existing)
 #include <font/kicad_font_name.h>
 
@@ -42,6 +44,35 @@ PANEL_EESCHEMA_DISPLAY_OPTIONS::PANEL_EESCHEMA_DISPLAY_OPTIONS( wxWindow* aParen
     m_galOptionsSizer->Add( m_galOptsPanel, 1, wxEXPAND|wxRIGHT, 0 );
 
     m_highlightColorNote->SetFont( KIUI::GetSmallInfoFont( this ).Italic() );
+
+    wxGridBagSizer* highlightSizer =
+            static_cast<wxGridBagSizer*>( m_highlightWidthCtrl->GetContainingSizer() );
+
+    m_highlightBlink = new wxCheckBox( this, wxID_ANY, _( "Blink highlighted net" ) );
+    m_highlightBlink->SetToolTip( _( "A highlighted net flips between the highlight color and its "
+                                     "own color" ) );
+    highlightSizer->Add( m_highlightBlink, wxGBPosition( 4, 0 ), wxGBSpan( 1, 2 ),
+                         wxBOTTOM | wxLEFT, 5 );
+
+    m_highlightBlinkRateLabel = new wxStaticText( this, wxID_ANY, _( "Blinks per second:" ) );
+    highlightSizer->Add( m_highlightBlinkRateLabel, wxGBPosition( 5, 0 ), wxGBSpan( 1, 1 ),
+                         wxALIGN_CENTER_VERTICAL | wxBOTTOM | wxLEFT, 5 );
+
+    m_highlightBlinkRate = new wxSpinCtrlDouble( this, wxID_ANY, wxEmptyString, wxDefaultPosition,
+                                                 wxDefaultSize, wxALIGN_RIGHT | wxSP_ARROW_KEYS,
+                                                 0.5, 10.0, 3.5, 0.5 );
+    m_highlightBlinkRate->SetDigits( 1 );
+    highlightSizer->Add( m_highlightBlinkRate, wxGBPosition( 5, 1 ), wxGBSpan( 1, 1 ),
+                         wxALIGN_CENTER_VERTICAL | wxBOTTOM, 5 );
+
+    m_highlightBlink->Bind( wxEVT_CHECKBOX,
+                            [this]( wxCommandEvent& )
+                            {
+                                m_highlightBlinkRateLabel->Enable( m_highlightBlink->GetValue() );
+                                m_highlightBlinkRate->Enable( m_highlightBlink->GetValue() );
+                            } );
+
+    Layout();
 }
 
 
@@ -71,6 +102,10 @@ void PANEL_EESCHEMA_DISPLAY_OPTIONS::loadEEschemaSettings( EESCHEMA_SETTINGS* cf
     m_highlightNetclassColors->SetValue( cfg->m_Selection.highlight_netclass_colors );
     m_colHighlightThickness->SetValue( cfg->m_Selection.highlight_netclass_colors_thickness );
     m_colHighlightTransparency->SetValue( cfg->m_Selection.highlight_netclass_colors_alpha * 100 );
+    m_highlightBlink->SetValue( cfg->m_Selection.highlight_blink );
+    m_highlightBlinkRate->SetValue( cfg->m_Selection.highlight_blink_rate );
+    m_highlightBlinkRateLabel->Enable( cfg->m_Selection.highlight_blink );
+    m_highlightBlinkRate->Enable( cfg->m_Selection.highlight_blink );
 
     m_checkCrossProbeOnSelection->SetValue( cfg->m_CrossProbing.on_selection );
     m_checkCrossProbeCenter->SetValue( cfg->m_CrossProbing.center_on_items );
@@ -115,6 +150,8 @@ bool PANEL_EESCHEMA_DISPLAY_OPTIONS::TransferDataFromWindow()
         cfg->m_Selection.highlight_netclass_colors = m_highlightNetclassColors->GetValue();
         cfg->m_Selection.highlight_netclass_colors_thickness = m_colHighlightThickness->GetValue();
         cfg->m_Selection.highlight_netclass_colors_alpha = m_colHighlightTransparency->GetValue() / 100.0;
+        cfg->m_Selection.highlight_blink = m_highlightBlink->GetValue();
+        cfg->m_Selection.highlight_blink_rate = m_highlightBlinkRate->GetValue();
 
         cfg->m_CrossProbing.on_selection = m_checkCrossProbeOnSelection->GetValue();
         cfg->m_CrossProbing.center_on_items = m_checkCrossProbeCenter->GetValue();

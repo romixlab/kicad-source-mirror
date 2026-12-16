@@ -288,6 +288,15 @@ KIFONT::FONT* SCH_PAINTER::getFont( const EDA_TEXT* aItem ) const
 }
 
 
+bool SCH_PAINTER::isBrightened( const EDA_ITEM* aItem ) const
+{
+    if( !aItem->IsBrightened() )
+        return false;
+
+    return !( m_schSettings.m_NetHighlightBlinkOff && aItem->HasFlag( HIGHLIGHT_BLINKS ) );
+}
+
+
 float SCH_PAINTER::getShadowWidth( bool aForHighlight ) const
 {
     const MATRIX3x3D& matrix = m_gal->GetScreenWorldMatrix();
@@ -446,7 +455,7 @@ COLOR4D SCH_PAINTER::getRenderColor( const SCH_ITEM* aItem, int aLayer, bool aDr
     if( color == COLOR4D::UNSPECIFIED )
         color = m_schSettings.GetLayerColor( aLayer );
 
-    if( aItem->IsBrightened() ) // Selection disambiguation, net highlighting, etc.
+    if( isBrightened( aItem ) ) // Selection disambiguation, net highlighting, etc.
     {
         color = m_schSettings.GetLayerColor( LAYER_BRIGHTENED );
 
@@ -501,10 +510,10 @@ float SCH_PAINTER::getLineWidth( const SCH_ITEM* aItem, bool aDrawingShadows,
     int   pen = aItem->GetEffectivePenWidth( &m_schSettings );
     float width = pen;
 
-    if( aItem->IsBrightened() || aItem->IsSelected() )
+    if( isBrightened( aItem ) || aItem->IsSelected() )
     {
         if( aDrawingShadows && aItem->IsType( g_ScaledSelectionTypes ) )
-            width += getShadowWidth( aItem->IsBrightened() );
+            width += getShadowWidth( isBrightened( aItem ) );
     }
 
     if( aDrawingWireColorHighlights )
@@ -925,7 +934,7 @@ void SCH_PAINTER::draw( const SCH_PIN* aPin, int aLayer, bool aDimmed )
 
     const bool isDangling = m_schSettings.m_IsSymbolEditor || aPin->HasFlag( IS_DANGLING );
 
-    if( drawingShadows && !( aPin->IsBrightened() || aPin->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aPin ) || aPin->IsSelected() ) )
         return;
 
     const VECTOR2I pos = aPin->GetPosition();
@@ -946,7 +955,7 @@ void SCH_PAINTER::draw( const SCH_PIN* aPin, int aLayer, bool aDimmed )
         else
         {
             if( drawingDangling && isDangling && aPin->IsGlobalPower() )
-                drawPinDanglingIndicator( *aPin, color, drawingShadows, aPin->IsBrightened() );
+                drawPinDanglingIndicator( *aPin, color, drawingShadows, isBrightened( aPin ) );
 
             return;
         }
@@ -955,7 +964,7 @@ void SCH_PAINTER::draw( const SCH_PIN* aPin, int aLayer, bool aDimmed )
     if( drawingDangling )
     {
         if( isDangling )
-            drawPinDanglingIndicator( *aPin, color, drawingShadows, aPin->IsBrightened() );
+            drawPinDanglingIndicator( *aPin, color, drawingShadows, isBrightened( aPin ) );
 
         return;
     }
@@ -1142,7 +1151,7 @@ void SCH_PAINTER::draw( const SCH_PIN* aPin, int aLayer, bool aDimmed )
 
     if( drawingShadows )
     {
-        shadowWidth = getShadowWidth( aPin->IsBrightened() );
+        shadowWidth = getShadowWidth( isBrightened( aPin ) );
     }
 
     PIN_LAYOUT_CACHE& cache = aPin->GetLayoutCache();
@@ -1750,7 +1759,7 @@ void SCH_PAINTER::draw( const SCH_JUNCTION* aJct, int aLayer )
     if( m_schSettings.IsPrinting() && drawingShadows )
         return;
 
-    if( drawingShadows && !( aJct->IsBrightened() || aJct->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aJct ) || aJct->IsSelected() ) )
         return;
 
     COLOR4D color;
@@ -1813,7 +1822,7 @@ void SCH_PAINTER::draw( const SCH_LINE* aLine, int aLayer )
     if( m_schSettings.IsPrinting() && drawingShadows )
         return;
 
-    if( drawingShadows && !( aLine->IsBrightened() || aLine->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aLine ) || aLine->IsSelected() ) )
         return;
 
     // Line end dangling status isn't updated until the line is finished drawing, so don't warn
@@ -1858,7 +1867,7 @@ void SCH_PAINTER::draw( const SCH_LINE* aLine, int aLayer )
 
             drawDanglingIndicator( aLine->GetStartPoint(), indicatorColor, KiROUND( width ),
                                    aLine->IsWire() && aLine->IsStartDangling(), drawingShadows,
-                                   aLine->IsBrightened() );
+                                   isBrightened( aLine ) );
         }
 
         if( ( aLine->IsWire() && aLine->IsEndDangling() )
@@ -1871,7 +1880,7 @@ void SCH_PAINTER::draw( const SCH_LINE* aLine, int aLayer )
 
             drawDanglingIndicator( aLine->GetEndPoint(), indicatorColor, KiROUND( width ),
                                    aLine->IsWire() && aLine->IsEndDangling(), drawingShadows,
-                                   aLine->IsBrightened() );
+                                   isBrightened( aLine ) );
         }
     }
 
@@ -1981,7 +1990,7 @@ void SCH_PAINTER::draw( const SCH_SHAPE* aShape, int aLayer, bool aDimmed )
     LINE_STYLE lineStyle = aShape->GetEffectiveLineStyle();
     COLOR4D    color = getRenderColor( aShape, aLayer, drawingShadows, aDimmed );
 
-    if( drawingShadows && !( aShape->IsBrightened() || aShape->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aShape ) || aShape->IsSelected() ) )
         return;
 
     auto drawShape =
@@ -2198,7 +2207,7 @@ void SCH_PAINTER::draw( const SCH_TEXT* aText, int aLayer, bool aDimmed )
     if( m_schSettings.IsPrinting() && drawingShadows )
         return;
 
-    if( drawingShadows && !( aText->IsBrightened() || aText->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aText ) || aText->IsSelected() ) )
         return;
 
     switch( aText->Type() )
@@ -2510,7 +2519,7 @@ void SCH_PAINTER::draw( const SCH_TEXTBOX* aTextBox, int aLayer, bool aDimmed )
                 aTextBox->SetActiveUrl( activeUrl );
             };
 
-    if( drawingShadows && !( aTextBox->IsBrightened() || aTextBox->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aTextBox ) || aTextBox->IsSelected() ) )
         return;
 
     bool transparentColor = !drawingShadows && color.a <= 0.0;
@@ -2554,7 +2563,7 @@ void SCH_PAINTER::draw( const SCH_TEXTBOX* aTextBox, int aLayer, bool aDimmed )
             LINE_STYLE borderStyle = aTextBox->GetEffectiveLineStyle();
             double     transparency = aTextBox->GetForcedTransparency();
 
-            if( m_schSettings.m_OverrideItemColors || aTextBox->IsBrightened()
+            if( m_schSettings.m_OverrideItemColors || isBrightened( aTextBox )
                     || borderColor == COLOR4D::UNSPECIFIED )
             {
                 borderColor = m_schSettings.GetLayerColor( aLayer );
@@ -2712,7 +2721,7 @@ void SCH_PAINTER::draw( const SCH_SYMBOL* aSymbol, int aLayer )
     if( isFieldsLayer( aLayer ) )
         return;
 
-    if( drawingShadows && !( aSymbol->IsBrightened() || aSymbol->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aSymbol ) || aSymbol->IsSelected() ) )
     {
         // Don't exit here; symbol may still have selected pins
         // return;
@@ -2889,7 +2898,7 @@ void SCH_PAINTER::draw( const SCH_FIELD* aField, int aLayer, bool aDimmed )
     if( m_schSettings.IsPrinting() && drawingShadows )
         return;
 
-    if( drawingShadows && !( aField->IsBrightened() || aField->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aField ) || aField->IsSelected() ) )
         return;
 
     if( !isUnitAndConversionShown( aField ) )
@@ -3069,7 +3078,7 @@ void SCH_PAINTER::draw( const SCH_FIELD* aField, int aLayer, bool aDimmed )
         if( !transparentColor && parent->IsSymbolLikePowerLocalLabel()
                 && aField->GetId() == FIELD_T::VALUE )
         {
-            drawLocalPowerIcon( pos, size, rotated, color, drawingShadows, aField->IsBrightened() );
+            drawLocalPowerIcon( pos, size, rotated, color, drawingShadows, isBrightened( aField ) );
         }
     }
 
@@ -3112,7 +3121,7 @@ void SCH_PAINTER::draw( const SCH_GLOBALLABEL* aLabel, int aLayer, bool aDimmed 
     if( isFieldsLayer( aLayer ) )
         return;
 
-    if( drawingShadows && !( aLabel->IsBrightened() || aLabel->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aLabel ) || aLabel->IsSelected() ) )
         return;
 
     COLOR4D color = getRenderColor( aLabel, LAYER_GLOBLABEL, drawingShadows, aDimmed, true );
@@ -3123,7 +3132,7 @@ void SCH_PAINTER::draw( const SCH_GLOBALLABEL* aLabel, int aLayer, bool aDimmed 
         {
             drawDanglingIndicator( aLabel->GetTextPos(), color,
                                    schIUScale.MilsToIU( DANGLING_SYMBOL_SIZE / 2 ), true,
-                                   drawingShadows, aLabel->IsBrightened() );
+                                   drawingShadows, isBrightened( aLabel ) );
         }
 
         return;
@@ -3182,7 +3191,7 @@ void SCH_PAINTER::draw( const SCH_LABEL* aLabel, int aLayer, bool aDimmed )
     if( isFieldsLayer( aLayer ) )
         return;
 
-    if( drawingShadows && !( aLabel->IsBrightened() || aLabel->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aLabel ) || aLabel->IsSelected() ) )
         return;
 
     COLOR4D color = getRenderColor( aLabel, LAYER_HIERLABEL, drawingShadows, aDimmed, true );
@@ -3193,7 +3202,7 @@ void SCH_PAINTER::draw( const SCH_LABEL* aLabel, int aLayer, bool aDimmed )
         {
             drawDanglingIndicator( aLabel->GetTextPos(), color,
                                    schIUScale.MilsToIU( DANGLING_SYMBOL_SIZE / 2 ), true,
-                                   drawingShadows, aLabel->IsBrightened() );
+                                   drawingShadows, isBrightened( aLabel ) );
         }
 
         return;
@@ -3223,7 +3232,7 @@ void SCH_PAINTER::draw( const SCH_HIERLABEL* aLabel, int aLayer, bool aDimmed )
     if( isFieldsLayer( aLayer ) )
         return;
 
-    if( drawingShadows && !( aLabel->IsBrightened() || aLabel->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aLabel ) || aLabel->IsSelected() ) )
         return;
 
     COLOR4D color = getRenderColor( aLabel, LAYER_HIERLABEL, drawingShadows, aDimmed, true );
@@ -3234,7 +3243,7 @@ void SCH_PAINTER::draw( const SCH_HIERLABEL* aLabel, int aLayer, bool aDimmed )
         {
             drawDanglingIndicator( aLabel->GetTextPos(), color,
                                    schIUScale.MilsToIU( DANGLING_SYMBOL_SIZE / 2 ), true,
-                                   drawingShadows, aLabel->IsBrightened() );
+                                   drawingShadows, isBrightened( aLabel ) );
         }
 
         return;
@@ -3285,7 +3294,7 @@ void SCH_PAINTER::draw( const SCH_DIRECTIVE_LABEL* aLabel, int aLayer, bool aDim
     if( isFieldsLayer( aLayer ) )
         return;
 
-    if( drawingShadows && !( aLabel->IsBrightened() || aLabel->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aLabel ) || aLabel->IsSelected() ) )
         return;
 
     COLOR4D color = getRenderColor( aLabel, LAYER_NETCLASS_REFS, drawingShadows, aDimmed, true );
@@ -3296,7 +3305,7 @@ void SCH_PAINTER::draw( const SCH_DIRECTIVE_LABEL* aLabel, int aLayer, bool aDim
         {
             drawDanglingIndicator( aLabel->GetTextPos(), color,
                                    schIUScale.MilsToIU( DANGLING_SYMBOL_SIZE / 2 ), true,
-                                   drawingShadows, aLabel->IsBrightened() );
+                                   drawingShadows, isBrightened( aLabel ) );
         }
 
         return;
@@ -3476,7 +3485,7 @@ void SCH_PAINTER::draw( const SCH_NO_CONNECT* aNC, int aLayer )
     if( m_schSettings.IsPrinting() && drawingShadows )
         return;
 
-    if( drawingShadows && !( aNC->IsBrightened() || aNC->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aNC ) || aNC->IsSelected() ) )
         return;
 
     m_gal->SetIsStroke( true );
@@ -3519,7 +3528,7 @@ void SCH_PAINTER::draw( const SCH_BUS_ENTRY_BASE *aEntry, int aLayer )
     if( m_schSettings.m_OverrideItemColors && drawingNetColorHighlights )
         return;
 
-    if( drawingShadows && !( aEntry->IsBrightened() || aEntry->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aEntry ) || aEntry->IsSelected() ) )
         return;
 
     if( aEntry->IsSelected() )
@@ -3529,7 +3538,7 @@ void SCH_PAINTER::draw( const SCH_BUS_ENTRY_BASE *aEntry, int aLayer )
         // Never show unselected endpoints on bus entries
         line.SetFlags( STARTPOINT | ENDPOINT );
     }
-    else if( aEntry->IsBrightened() )
+    else if( isBrightened( aEntry ) )
     {
         line.SetBrightened();
     }
@@ -3616,12 +3625,12 @@ void SCH_PAINTER::draw( const SCH_BITMAP* aBitmap, int aLayer )
 
     if( aLayer == LAYER_SELECTION_SHADOWS )
     {
-        if( aBitmap->IsSelected() || aBitmap->IsBrightened() )
+        if( aBitmap->IsSelected() || isBrightened( aBitmap ) )
         {
             const COLOR4D color = getRenderColor( aBitmap, LAYER_DRAW_BITMAPS, true );
             m_gal->SetIsStroke( true );
             m_gal->SetStrokeColor( color );
-            m_gal->SetLineWidth ( getShadowWidth( aBitmap->IsBrightened() ) );
+            m_gal->SetLineWidth ( getShadowWidth( isBrightened( aBitmap ) ) );
             m_gal->SetIsFill( false );
 
             // Draws a bounding box.
@@ -3657,7 +3666,7 @@ void SCH_PAINTER::draw( const SCH_MARKER* aMarker, int aLayer )
     if( m_schSettings.IsPrinting() && drawingShadows )
         return;
 
-    if( drawingShadows && !( aMarker->IsBrightened() || aMarker->IsSelected() ) )
+    if( drawingShadows && !( isBrightened( aMarker ) || aMarker->IsSelected() ) )
         return;
 
     COLOR4D color = getRenderColor( aMarker, aMarker->GetColorLayer(), drawingShadows );
@@ -3682,7 +3691,7 @@ void SCH_PAINTER::draw( const SCH_MARKER* aMarker, int aLayer )
 
     // A selected or highlighted marker (the ERC dialog highlights it) points at what it refers to:
     // a dashed line to each item, ending in a circle on a pin or a box around anything else.
-    if( !drawingShadows && ( aMarker->IsSelected() || aMarker->IsBrightened() )
+    if( !drawingShadows && ( aMarker->IsSelected() || isBrightened( aMarker ) )
         && !m_schSettings.IsPrinting() )
     {
         int width = m_schSettings.GetDefaultPenWidth();

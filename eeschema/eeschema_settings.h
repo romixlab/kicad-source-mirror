@@ -197,6 +197,8 @@ public:
         int    highlight_netclass_colors_thickness;
         double highlight_netclass_colors_alpha;
         int  drag_net_collision_width;
+        bool   highlight_blink;       ///< VHRD build: a highlighted net blinks
+        double highlight_blink_rate;  ///< Blinks per second
     };
 
     struct PAGE_SETTINGS

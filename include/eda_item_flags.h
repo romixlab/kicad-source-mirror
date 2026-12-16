@@ -39,6 +39,7 @@
 #define IS_MOVING               (1UL << 3)    ///< Item being moved
 #define IS_NEW                  (1UL << 4)    ///< New item, just created
 #define IS_BROKEN               (1UL << 5)    ///< Is a segment just broken by BreakSegment
+#define HIGHLIGHT_BLINKS        (1UL << 6)    ///< BRIGHTENED by net highlighting, which blinks
 
 #define IS_DELETED              (1UL << 7)
 
@@ -100,6 +101,7 @@ inline std::string EDAItemFlagsToString( EDA_ITEM_FLAGS flags )
                                           { IS_MOVING, "IS_MOVING" },
                                           { IS_NEW, "IS_NEW" },
                                           { IS_BROKEN, "IS_BROKEN" },
+                                          { HIGHLIGHT_BLINKS, "HIGHLIGHT_BLINKS" },
                                           { IS_DELETED, "IS_DELETED" },
                                           { STARTPOINT, "STARTPOINT" },
                                           { ENDPOINT, "ENDPOINT" },

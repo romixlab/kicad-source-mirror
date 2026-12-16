@@ -41,4 +41,9 @@ private:
 
 private:
     PANEL_GAL_OPTIONS* m_galOptsPanel;
+
+    // VHRD build: the net highlight blink, added below the highlight thickness.
+    wxCheckBox*        m_highlightBlink;
+    wxStaticText*      m_highlightBlinkRateLabel;
+    wxSpinCtrlDouble*  m_highlightBlinkRate;
 };

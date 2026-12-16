@@ -1443,7 +1443,7 @@ int SCH_EDITOR_CONTROL::UpdateNetHighlighting( const TOOL_EVENT& aEvent )
                 {
                     if( !pin->IsBrightened() && connNames.count( pin_conn->Name() ) )
                     {
-                        pin->SetBrightened();
+                        pin->SetFlags( BRIGHTENED | HIGHLIGHT_BLINKS );
                         redrawItem = symbol;
                     }
                     else if( pin->IsBrightened() && !connNames.count( pin_conn->Name() ) )
@@ -1474,7 +1474,7 @@ int SCH_EDITOR_CONTROL::UpdateNetHighlighting( const TOOL_EVENT& aEvent )
                     {
                         if( !field->IsBrightened() && connNames.count( pinConn->Name() ) )
                         {
-                            field->SetBrightened();
+                            field->SetFlags( BRIGHTENED | HIGHLIGHT_BLINKS );
                             redrawItem = symbol;
                         }
                         else if( field->IsBrightened() && !connNames.count( pinConn->Name() ) )
@@ -1505,7 +1505,7 @@ int SCH_EDITOR_CONTROL::UpdateNetHighlighting( const TOOL_EVENT& aEvent )
                 {
                     if( !pin->IsBrightened() && connNames.count( pin_conn->Name() ) )
                     {
-                        pin->SetBrightened();
+                        pin->SetFlags( BRIGHTENED | HIGHLIGHT_BLINKS );
                         redrawItem = sheet;
                     }
                     else if( pin->IsBrightened() && !connNames.count( pin_conn->Name() ) )
@@ -1529,7 +1529,7 @@ int SCH_EDITOR_CONTROL::UpdateNetHighlighting( const TOOL_EVENT& aEvent )
             {
                 if( !item->IsBrightened() && connNames.count( itemConn->Name() ) )
                 {
-                    item->SetBrightened();
+                    item->SetFlags( BRIGHTENED | HIGHLIGHT_BLINKS );
                     redrawItem = item;
                 }
                 else if( item->IsBrightened() && !connNames.count( itemConn->Name() ) )

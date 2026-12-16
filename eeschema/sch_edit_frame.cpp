@@ -201,6 +201,10 @@ SCH_EDIT_FRAME::SCH_EDIT_FRAME( KIWAY* aKiway, wxWindow* aParent ) :
     Bind( wxEVT_TIMER, &SCH_EDIT_FRAME::onMarkerSpinTimer, this, m_markerSpinTimer.GetId() );
     m_markerSpinTimer.Start( MARKER_SPIN_TICK_MS, wxTIMER_CONTINUOUS );
 
+    m_netBlinkTimer.SetOwner( this );
+    Bind( wxEVT_TIMER, &SCH_EDIT_FRAME::onNetBlinkTimer, this, m_netBlinkTimer.GetId() );
+    m_netBlinkTimer.Start( NetBlinkHalfPeriodMs( 3.5 ), wxTIMER_CONTINUOUS );
+
     if( KISTATUSBAR* statusBar = dynamic_cast<KISTATUSBAR*>( GetStatusBar() ) )
     {
         m_ercStatus = new ERC_STATUS_PANEL( statusBar, this );
@@ -587,6 +591,68 @@ void SCH_EDIT_FRAME::onMarkerSpinTimer( wxTimerEvent& aEvent )
 }
 
 
+void SCH_EDIT_FRAME::onNetBlinkTimer( wxTimerEvent& aEvent )
+{
+    EESCHEMA_SETTINGS*   cfg = eeconfig();
+    SCH_RENDER_SETTINGS* rs = GetCanvas() ? GetRenderSettings() : nullptr;
+
+    if( !cfg || !rs || !GetScreen() )
+        return;
+
+    int halfPeriod = NetBlinkHalfPeriodMs( cfg->m_Selection.highlight_blink_rate );
+
+    if( m_netBlinkTimer.GetInterval() != halfPeriod )
+        m_netBlinkTimer.Start( halfPeriod, wxTIMER_CONTINUOUS );
+
+    bool blink = cfg->m_Selection.highlight_blink && !GetHighlightedConnection().IsEmpty()
+                 && IsShownOnScreen() && !IsIconized();
+    bool off = blink && !rs->m_NetHighlightBlinkOff;
+
+    if( off == rs->m_NetHighlightBlinkOff )
+        return;
+
+    rs->m_NetHighlightBlinkOff = off;
+
+    // Only what the net highlight brightened repaints: a symbol or sheet for its pins and fields.
+    KIGFX::VIEW* view = GetCanvas()->GetView();
+    bool         any = false;
+
+    for( SCH_ITEM* item : GetScreen()->Items() )
+    {
+        bool blinks = item->HasFlag( HIGHLIGHT_BLINKS );
+
+        item->RunOnChildren(
+                [&]( SCH_ITEM* aChild )
+                {
+                    blinks |= aChild->HasFlag( HIGHLIGHT_BLINKS );
+                },
+                RECURSE_MODE::NO_RECURSE );
+
+        if( item->Type() == SCH_SYMBOL_T )
+        {
+            for( SCH_PIN* pin : static_cast<SCH_SYMBOL*>( item )->GetPins() )
+                blinks |= pin->HasFlag( HIGHLIGHT_BLINKS );
+        }
+
+        if( blinks )
+        {
+            view->Update( item, KIGFX::REPAINT );
+            any = true;
+        }
+    }
+
+    if( any )
+        GetCanvas()->Refresh();
+}
+
+
+int NetBlinkHalfPeriodMs( double aBlinksPerSecond )
+{
+    // Bright for half a blink, normal for the other half.
+    return std::max( 1, KiROUND( 500.0 / std::clamp( aBlinksPerSecond, 0.5, 10.0 ) ) );
+}
+
+
 void SCH_EDIT_FRAME::OnCrossProbeFlashTimer( wxTimerEvent& aEvent )
 {
     wxLogTrace( traceCrossProbeFlash, "Timer(SCH) fired: phase=%d running=%d items=%zu", m_crossProbeFlashPhase,
@@ -651,6 +717,7 @@ void SCH_EDIT_FRAME::OnCrossProbeFlashTimer( wxTimerEvent& aEvent )
 SCH_EDIT_FRAME::~SCH_EDIT_FRAME()
 {
     m_markerSpinTimer.Stop();
+    m_netBlinkTimer.Stop();
     dropErcStandIn();
 
     // Ensure that teardowns without doCloseWindow are fully unregistered

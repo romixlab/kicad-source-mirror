@@ -93,6 +93,10 @@ public:
 
     /// How far ERC markers are turned about their tip now; they spin while it changes.
     EDA_ANGLE m_MarkerSpin = ANGLE_0;
+
+    /// The off phase of the net highlight blink: items flagged HIGHLIGHT_BLINKS draw unbrightened.
+    bool   m_NetHighlightBlinkOff = false;
+
     bool   m_ShowDisabled;
     bool   m_ShowGraphicsDisabled;
     bool   m_ShowConnectionPoints;

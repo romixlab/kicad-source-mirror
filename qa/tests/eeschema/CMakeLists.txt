@@ -89,6 +89,7 @@ set( QA_EESCHEMA_SRCS
     erc/test_erc_text_var_issue24442.cpp
     erc/test_erc_berc_severities.cpp
 
+    test_net_highlight_blink.cpp
     test_annotation_refdes_tracker_units.cpp
     test_annotation_units_conflicts.cpp
     test_issue24314_power_flag_designators.cpp

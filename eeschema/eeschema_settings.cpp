@@ -456,6 +456,12 @@ EESCHEMA_SETTINGS::EESCHEMA_SETTINGS() :
     m_params.emplace_back( new PARAM<int>( "selection.drag_net_collision_width",
             &m_Selection.drag_net_collision_width, 4, 1, 50 ) );
 
+    m_params.emplace_back( new PARAM<bool>( "selection.highlight_blink",
+            &m_Selection.highlight_blink, true ) );
+
+    m_params.emplace_back( new PARAM<double>( "selection.highlight_blink_rate",
+            &m_Selection.highlight_blink_rate, 3.5, 0.5, 10.0 ) );
+
     m_params.emplace_back( new PARAM<bool>( "annotation.automatic",
             &m_AnnotatePanel.automatic, true ) );
 
