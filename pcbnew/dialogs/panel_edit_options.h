@@ -25,6 +25,8 @@
 #ifndef PANEL_EDIT_OPTIONS_H
 #define PANEL_EDIT_OPTIONS_H
 
+#include <memory>
+
 #include <widgets/unit_binder.h>
 #include "panel_edit_options_base.h"
 
@@ -49,10 +51,15 @@ private:
     void loadFPSettings( FOOTPRINT_EDITOR_SETTINGS* aCfg );
     void loadPCBSettings( PCBNEW_SETTINGS* aCfg );
 
+    /// Add the Pack & Move gap row below "Allow free pads".
+    void addPackGapRow( UNITS_PROVIDER* aUnitsProvider, wxWindow* aEventSource );
+
 private:
     bool        m_isFootprintEditor;
 
     UNIT_BINDER m_rotationAngle;
+
+    std::unique_ptr<UNIT_BINDER> m_packGap;
 };
 
 

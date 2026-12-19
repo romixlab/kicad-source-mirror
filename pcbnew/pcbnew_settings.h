@@ -262,6 +262,8 @@ public:
                                 // False (default): all pads are treated as locked for the purposes of
                                 // movement and any attempt to move them will move the footprint instead.
 
+    int       m_PackFootprintsGap; // Gap between footprints placed by Pack & Move Footprints, in IU.
+
     bool      m_ImportKeepKiCadLayerNames;
 
     std::unique_ptr<PNS::ROUTING_SETTINGS> m_PnsSettings;

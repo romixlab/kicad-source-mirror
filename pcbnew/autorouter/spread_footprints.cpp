@@ -53,6 +53,59 @@ using RECT_T = rectpack2D::output_rect_t<SPACES_T>;
 const int scale = (int) ( 0.01 * pcbIUScale.IU_PER_MM );
 
 
+/// Return \a aLength in placement units, rounded up so that packed rectangles never shrink.
+static int toPlacementUnits( int aLength )
+{
+    return ( aLength + scale - 1 ) / scale;
+}
+
+
+/**
+ * The box each footprint is packed by, kept relative to the footprint position so that it
+ * follows the footprint as it is moved.
+ */
+class PACKING_BOXES
+{
+public:
+    PACKING_BOXES( const std::vector<FOOTPRINT*>& aFootprints, bool aUseCourtyards )
+    {
+        for( FOOTPRINT* footprint : aFootprints )
+        {
+            BOX2I box = footprint->GetBoundingBox( false );
+
+            if( aUseCourtyards )
+            {
+                BOX2I courtyard;
+
+                for( PCB_LAYER_ID layer : { F_CrtYd, B_CrtYd } )
+                {
+                    const SHAPE_POLY_SET& poly = footprint->GetCourtyard( layer );
+
+                    if( poly.OutlineCount() > 0 )
+                        courtyard.Merge( poly.BBox() );
+                }
+
+                if( courtyard.GetWidth() > 0 && courtyard.GetHeight() > 0 )
+                    box = courtyard;
+            }
+
+            box.Move( -footprint->GetPosition() );
+            m_boxes[footprint] = box;
+        }
+    }
+
+    BOX2I Get( const FOOTPRINT* aFootprint ) const
+    {
+        BOX2I box = m_boxes.at( aFootprint );
+        box.Move( aFootprint->GetPosition() );
+        return box;
+    }
+
+private:
+    std::map<const FOOTPRINT*, BOX2I> m_boxes;
+};
+
+
 static bool compareFootprintsbyRef( FOOTPRINT* ref, FOOTPRINT* compare )
 {
     const wxString& refPrefix = UTIL::GetRefDesPrefix( ref->GetReference() );
@@ -121,8 +174,10 @@ std::optional<rectpack2D::rect_wh> spreadRectangles( std::vector<RECT_T>& vecSub
 
 
 void SpreadFootprints( std::vector<FOOTPRINT*>* aFootprints, const VECTOR2I& aTargetBoxPosition, bool aGroupBySheet,
-                       int aComponentGap, int aGroupGap )
+                       int aComponentGap, int aGroupGap, bool aUseCourtyards )
 {
+    PACKING_BOXES boxes( *aFootprints, aUseCourtyards );
+
     using FpBBoxToFootprintsPair = std::pair<BOX2I, std::vector<FOOTPRINT*>>;
     using SheetBBoxToFootprintsMapPair = std::pair<BOX2I, std::map<VECTOR2I, FpBBoxToFootprintsPair>>;
 
@@ -133,7 +188,7 @@ void SpreadFootprints( std::vector<FOOTPRINT*>* aFootprints, const VECTOR2I& aTa
     {
         wxString path = aGroupBySheet ? footprint->GetPath().AsString().BeforeLast( '/' ) : wxString( wxS( "" ) );
 
-        VECTOR2I size = footprint->GetBoundingBox( false ).GetSize();
+        VECTOR2I size = boxes.Get( footprint ).GetSize();
         size.x += aComponentGap;
         size.y += aComponentGap;
 
@@ -208,10 +263,10 @@ void SpreadFootprints( std::vector<FOOTPRINT*>* aFootprints, const VECTOR2I& aTa
                     position.y += fpSize.y * ( i / optimalCountPerLine );
                 }
 
-                BOX2I old_fp_bbox = footprint->GetBoundingBox( false );
+                BOX2I old_fp_bbox = boxes.Get( footprint );
                 footprint->Move( position - old_fp_bbox.GetOrigin() );
 
-                BOX2I new_fp_bbox = footprint->GetBoundingBox( false );
+                BOX2I new_fp_bbox = boxes.Get( footprint );
                 new_fp_bbox.Inflate( aComponentGap / 2 );
                 block_bbox.Merge( new_fp_bbox );
             }
@@ -225,7 +280,8 @@ void SpreadFootprints( std::vector<FOOTPRINT*>* aFootprints, const VECTOR2I& aTa
         {
             auto& [block_bbox, footprints] = fpPair;
 
-            vecSubRects.emplace_back( 0, 0, block_bbox.GetWidth() / scale, block_bbox.GetHeight() / scale, false );
+            vecSubRects.emplace_back( 0, 0, toPlacementUnits( block_bbox.GetWidth() ),
+                                      toPlacementUnits( block_bbox.GetHeight() ), false );
 
             blocksArea += block_bbox.GetArea();
         }
@@ -257,7 +313,7 @@ void SpreadFootprints( std::vector<FOOTPRINT*>* aFootprints, const VECTOR2I& aTa
             for( FOOTPRINT* footprint : footprints )
             {
                 footprint->Move( target_pos - src_bbox.GetPosition() );
-                sheet_bbox.Merge( footprint->GetBoundingBox( false ) );
+                sheet_bbox.Merge( boxes.Get( footprint ) );
             }
 
             block_i++;
@@ -276,7 +332,8 @@ void SpreadFootprints( std::vector<FOOTPRINT*>* aFootprints, const VECTOR2I& aTa
         // Add a margin around the sheet placement area:
         rect.Inflate( aGroupGap );
 
-        vecSubRects.emplace_back( 0, 0, rect.GetWidth() / scale, rect.GetHeight() / scale, false );
+        vecSubRects.emplace_back( 0, 0, toPlacementUnits( rect.GetWidth() ),
+                                  toPlacementUnits( rect.GetHeight() ), false );
 
         sheetsArea += sheet_bbox.GetArea();
     }

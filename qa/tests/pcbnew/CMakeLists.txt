@@ -81,6 +81,7 @@ set( QA_PCBNEW_SRCS
     test_pns_basics.cpp
     test_pad_flashing.cpp
     test_pad_numbering.cpp
+    test_spread_footprints.cpp
     test_pad_size_setters.cpp
     test_pad_swap_positions.cpp
     test_pad_tenting.cpp

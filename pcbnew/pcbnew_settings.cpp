@@ -65,6 +65,7 @@ PCBNEW_SETTINGS::PCBNEW_SETTINGS()
           m_ShowCourtyardCollisions( true ),
           m_AutoRefillZones( false ),
           m_AllowFreePads( false ),
+          m_PackFootprintsGap( pcbIUScale.mmToIU( 0.25 ) ),
           m_ImportKeepKiCadLayerNames( false ),
           m_PnsSettings( nullptr ),
           m_FootprintViewerLibListWidth( 200 ),
@@ -196,6 +197,10 @@ PCBNEW_SETTINGS::PCBNEW_SETTINGS()
 
     m_params.emplace_back( new PARAM<bool>( "editing.allow_free_pads",
             &m_AllowFreePads, false ) );
+
+    m_params.emplace_back( new PARAM_SCALED<int>( "editing.pack_footprints_gap",
+            &m_PackFootprintsGap, pcbIUScale.mmToIU( 0.25 ), 0, pcbIUScale.mmToIU( 100 ),
+            pcbIUScale.MM_PER_IU ) );
 
     m_params.emplace_back( new PARAM<bool>( "import.keep_kicad_layer_names",
             &m_ImportKeepKiCadLayerNames, false ) );

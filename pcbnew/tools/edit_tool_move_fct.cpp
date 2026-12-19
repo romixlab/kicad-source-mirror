@@ -727,7 +727,10 @@ int EDIT_TOOL::PackAndMoveFootprints( const TOOL_EVENT& aEvent )
         footprintsBbox.Merge( fp->GetBoundingBox( false ) );
     }
 
-    SpreadFootprints( &footprintsToPack, footprintsBbox.Normalize().GetOrigin(), false );
+    int gap = frame()->GetPcbNewSettings()->m_PackFootprintsGap;
+
+    SpreadFootprints( &footprintsToPack, footprintsBbox.Normalize().GetOrigin(), false, gap,
+                      pcbIUScale.mmToIU( 1.5 ), true );
 
     if( doMoveSelection( aEvent, &commit, true ) )
         commit.Push( _( "Pack Footprints" ) );

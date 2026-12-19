@@ -36,8 +36,12 @@ class FOOTPRINT;
  * @param aFootprints: a list of footprints to be spread out.
  * @param aTargetBoxPosition the position of the upper left corner of the
  *        area allowed to spread footprints
+ * @param aComponentGap the gap kept between the boxes of neighbouring footprints
+ * @param aUseCourtyards true to pack each footprint by the box of its front and back courtyards
+ *        where it has any; otherwise, and for a footprint without courtyards, by its bounding
+ *        box without text
  */
 void SpreadFootprints( std::vector<FOOTPRINT*>* aFootprints, const VECTOR2I& aTargetBoxPosition,
                        bool aGroupBySheet = true, int aComponentGap = pcbIUScale.mmToIU( 1 ),
-                       int aGroupGap = pcbIUScale.mmToIU( 1.5 ) );
+                       int aGroupGap = pcbIUScale.mmToIU( 1.5 ), bool aUseCourtyards = false );
 

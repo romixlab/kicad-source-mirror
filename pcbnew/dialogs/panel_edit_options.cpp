@@ -40,6 +40,7 @@ PANEL_EDIT_OPTIONS::PANEL_EDIT_OPTIONS( wxWindow* aParent, UNITS_PROVIDER* aUnit
 {
     m_magneticPads->Show( m_isFootprintEditor );
     m_magneticGraphics->Show( m_isFootprintEditor );
+    addPackGapRow( aUnitsProvider, aEventSource );
     m_sizerBoardEdit->Show( !m_isFootprintEditor );
 
     m_rotationAngle.SetUnits( EDA_UNITS::DEGREES );
@@ -70,6 +71,27 @@ PANEL_EDIT_OPTIONS::PANEL_EDIT_OPTIONS( wxWindow* aParent, UNITS_PROVIDER* aUnit
 #endif
 
     m_optionsBook->SetSelection( isFootprintEditor ? 0 : 1 );
+}
+
+
+void PANEL_EDIT_OPTIONS::addPackGapRow( UNITS_PROVIDER* aUnitsProvider, wxWindow* aEventSource )
+{
+    wxBoxSizer*   row = new wxBoxSizer( wxHORIZONTAL );
+    wxStaticText* label = new wxStaticText( this, wxID_ANY, _( "Pack && move gap:" ) );
+    wxTextCtrl*   ctrl = new wxTextCtrl( this, wxID_ANY );
+    wxStaticText* units = new wxStaticText( this, wxID_ANY, _( "mm" ) );
+
+    ctrl->SetToolTip( _( "Gap between footprints placed by Pack and Move Footprints. Footprints are "
+                         "packed by their courtyards, or by their outlines when they have none." ) );
+    ctrl->SetMinSize( wxSize( 60, -1 ) );
+
+    row->Add( label, 0, wxALIGN_CENTER_VERTICAL | wxBOTTOM | wxRIGHT | wxLEFT, 5 );
+    row->Add( ctrl, 0, wxALIGN_CENTER_VERTICAL | wxBOTTOM | wxRIGHT | wxLEFT, 5 );
+    row->Add( units, 0, wxALIGN_CENTER_VERTICAL | wxBOTTOM | wxRIGHT, 5 );
+
+    m_sizerBoardEdit->Add( row, 0, wxEXPAND, 5 );
+
+    m_packGap = std::make_unique<UNIT_BINDER>( aUnitsProvider, aEventSource, label, ctrl, units );
 }
 
 
@@ -113,6 +135,7 @@ void PANEL_EDIT_OPTIONS::loadPCBSettings( PCBNEW_SETTINGS* aCfg )
         m_rbFlipTopBottom->SetValue( true );
 
     m_allowFreePads->SetValue( aCfg->m_AllowFreePads );
+    m_packGap->SetValue( aCfg->m_PackFootprintsGap );
     m_autoRefillZones->SetValue( aCfg->m_AutoRefillZones );
 
     m_magneticPadChoice->SetSelection( static_cast<int>( aCfg->m_MagneticItems.pads ) );
@@ -198,6 +221,7 @@ bool PANEL_EDIT_OPTIONS::TransferDataFromWindow()
                                                                  : FLIP_DIRECTION::TOP_BOTTOM;
 
             cfg->m_AllowFreePads = m_allowFreePads->GetValue();
+            cfg->m_PackFootprintsGap = std::max( 0, m_packGap->GetIntValue() );
             cfg->m_AutoRefillZones = m_autoRefillZones->GetValue();
 
             cfg->m_MagneticItems.pads = static_cast<MAGNETIC_OPTIONS>( m_magneticPadChoice->GetSelection() );
