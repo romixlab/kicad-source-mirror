@@ -80,6 +80,9 @@ protected:
      */
     EDA_ITEM* getFrontItem();
 
+    /// Show the datasheet \a aUrl with the fields of the selected symbol.
+    void showDatasheet( const wxString& aUrl );
+
 protected:
     SCH_BASE_FRAME*     m_frame;
     PROPERTY_MANAGER&   m_propMgr;

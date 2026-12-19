@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <optional>
 #include <set>
 
 #include <dialog_symbol_fields_table_base.h>
@@ -36,6 +37,7 @@ wxDECLARE_EVENT( EDA_EVT_CLOSE_DIALOG_SYMBOL_FIELDS_TABLE, wxCommandEvent );
 class SCHEMATIC_SETTINGS;
 class SCH_EDIT_FRAME;
 class JOB_EXPORT_SCH_BOM;
+class GRID_CELL_URL_EDITOR;
 
 
 class DIALOG_SYMBOL_FIELDS_TABLE : public DIALOG_SYMBOL_FIELDS_TABLE_BASE, public SCHEMATIC_LISTENER
@@ -51,7 +53,16 @@ public:
     void ShowExportTab();
     void ShowHideColumn( int aCol, bool aShow );
 
+    /**
+     * Show the datasheet of grid row \a aRow with the row's fields.  \a aDatasheet, when given,
+     * replaces the row's Datasheet value, such as the text of a cell being edited.
+     */
+    void ShowDatasheet( int aRow, const std::optional<wxString>& aDatasheet = std::nullopt );
+
 private:
+    /// Return a URL editor whose button shows the datasheet of the row being edited.
+    GRID_CELL_URL_EDITOR* newDatasheetEditor();
+
     void SetupColumnProperties( int aCol );
     void SetupAllColumnProperties();
     void AddField( const wxString& displayName, const wxString& aCanonicalName, bool show,

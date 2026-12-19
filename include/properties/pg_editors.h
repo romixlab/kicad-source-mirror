@@ -20,6 +20,7 @@
 #ifndef KICAD_PG_EDITORS_H
 #define KICAD_PG_EDITORS_H
 
+#include <functional>
 #include <memory>
 
 #include <wx/propgrid/propgrid.h>
@@ -176,9 +177,20 @@ public:
     bool OnEvent( wxPropertyGrid* aGrid, wxPGProperty* aProperty, wxWindow* aCtrl,
                   wxEvent& aEvent ) const override;
 
+    /**
+     * Set what the button does with a non-empty URL in place of GetAssociatedDocument(), such
+     * as showing the datasheet with the other fields of the selected item.  Empty: the default.
+     */
+    void SetOpener( std::function<void( const wxString& aUrl )> aOpener )
+    {
+        m_opener = std::move( aOpener );
+    }
+
 private:
     EDA_DRAW_FRAME* m_frame;
     wxString        m_editorName;
+
+    std::function<void( const wxString& aUrl )> m_opener;
 };
 
 

@@ -31,7 +31,7 @@
 #include <tool/library_editor_control.h>
 #include <tools/pcb_actions.h>
 #include <footprint_editor_settings.h>
-#include <eda_doc.h>
+#include <datasheet_handler.h>
 #include <footprint_edit_frame.h>
 #include <generate_footprint_info.h>
 #include <pcbnew_settings.h>
@@ -710,8 +710,15 @@ int FOOTPRINT_EDITOR_CONTROL::ShowDatasheet( const TOOL_EVENT& aEvent )
     if( FOOTPRINT* footprint = m_frame->GetBoard()->GetFirstFootprint() )
     {
         std::optional<wxString> url = GetFootprintDocumentationURL( *footprint );
+        DATASHEET_FIELDS        fields = footprint->GetDatasheetFields();
 
-        if( !url.has_value() )
+        for( auto& [name, value] : fields )
+        {
+            if( name == DATASHEET_FIELD_NAME )
+                value = url.value_or( wxString() );
+        }
+
+        if( !CanShowDatasheet( fields ) )
         {
             frame()->ShowInfoBarMsg( _( "No datasheet found in the footprint." ) );
         }
@@ -719,8 +726,8 @@ int FOOTPRINT_EDITOR_CONTROL::ShowDatasheet( const TOOL_EVENT& aEvent )
         {
             // Only absolute URLs are supported
             SEARCH_STACK* searchStack = nullptr;
-            GetAssociatedDocument( m_frame, *url, &m_frame->Prj(), searchStack,
-                                   { m_frame->GetBoard(), footprint } );
+            OpenDatasheet( m_frame, fields, &m_frame->Prj(), searchStack,
+                           { m_frame->GetBoard(), footprint } );
         }
     }
     return 0;

@@ -41,6 +41,7 @@
 #include <wx/statline.h>
 #include <wx/popupwin.h>
 
+#include <datasheet_handler.h>
 #include <eda_doc.h>                    // for GetAssociatedDocument()
 #include <pgm_base.h>                   // for PROJECT
 #include <settings/settings_manager.h>  // for PROJECT
@@ -1002,7 +1003,10 @@ void LIB_TREE::onDetailsLink( wxHtmlLinkEvent& aEvent )
     wxString docname = info.GetHref();
     PROJECT& prj = Pgm().GetSettingsManager().Prj();
 
-    GetAssociatedDocument( this, docname, &prj );
+    if( docname == DATASHEET_HANDLER_HREF )
+        m_adapter->ShowDatasheet( this, GetSelectedLibId() );
+    else
+        GetAssociatedDocument( this, docname, &prj );
 }
 
 

@@ -760,6 +760,7 @@ set( COMMON_SRCS
     board_printout.cpp
     clipboard.cpp
     commit.cpp
+    datasheet_handler.cpp
     draw_panel_gal.cpp
     gal_display_options_common.cpp
     gr_text.cpp

@@ -126,6 +126,12 @@ public:
     SCH_FIELD* GetField( FIELD_T aFieldId );
     int GetFieldRow( FIELD_T aFieldId );
 
+    /**
+     * Show the datasheet \a aDatasheet with the fields as they stand in the grid, through the
+     * datasheet handler when one is set.
+     */
+    void ShowDatasheet( const wxString& aDatasheet );
+
     void AddInheritedField( const SCH_FIELD& aParent );
 
     void SetFieldInherited( size_t aRow, const SCH_FIELD& aParent )

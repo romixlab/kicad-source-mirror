@@ -44,6 +44,7 @@
 #include <pad.h>
 #include <footprint.h>
 #include <pcb_field.h>
+#include <datasheet_handler.h>
 #include <template_fieldnames.h>
 #include <settings/color_settings.h>
 #include <string_utils.h>
@@ -316,6 +317,40 @@ PCB_PROPERTIES_PANEL::PCB_PROPERTIES_PANEL( wxWindow* aParent, PCB_BASE_EDIT_FRA
         PG_URL_EDITOR* urlEditor = new PG_URL_EDITOR( m_frame );
         m_urlEditorInstance = static_cast<PG_URL_EDITOR*>( wxPropertyGrid::RegisterEditorClass( urlEditor ) );
     }
+
+    m_urlEditorInstance->SetOpener(
+            [this]( const wxString& aUrl )
+            {
+                showDatasheet( aUrl );
+            } );
+}
+
+
+void PCB_PROPERTIES_PANEL::showDatasheet( const wxString& aUrl )
+{
+    DATASHEET_FIELDS             fields = { { DATASHEET_FIELD_NAME, aUrl } };
+    std::vector<EMBEDDED_FILES*> filesStack = { m_frame->GetBoard() };
+    EDA_ITEM*                    item = getFrontItem();
+    FOOTPRINT*                   footprint = nullptr;
+
+    if( item && item->Type() == PCB_FOOTPRINT_T )
+        footprint = static_cast<FOOTPRINT*>( item );
+    else if( item && item->Type() == PCB_FIELD_T )
+        footprint = static_cast<PCB_FIELD*>( item )->GetParentFootprint();
+
+    if( footprint )
+    {
+        fields = footprint->GetDatasheetFields();
+        filesStack.push_back( footprint );
+
+        for( auto& [name, value] : fields )
+        {
+            if( name == DATASHEET_FIELD_NAME )
+                value = aUrl;
+        }
+    }
+
+    OpenDatasheet( m_frame, fields, &m_frame->Prj(), nullptr, filesStack );
 }
 
 
@@ -324,6 +359,7 @@ PCB_PROPERTIES_PANEL::~PCB_PROPERTIES_PANEL()
     m_unitEditorInstance->UpdateFrame( nullptr );
     m_fpEditorInstance->UpdateFrame( nullptr );
     m_urlEditorInstance->UpdateFrame( nullptr );
+    m_urlEditorInstance->SetOpener( nullptr );
 
     // Note: the shared PG_NET_SELECTOR_EDITOR does not cache frame state; it resolves the
     // owning panel from the property grid on each CreateControls call, so no teardown is

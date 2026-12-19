@@ -19,6 +19,7 @@
  */
 
 #include <generate_alias_info.h>
+#include <datasheet_handler.h>
 #include <ki_exception.h>
 #include <string_utils.h>
 #include <template_fieldnames.h>
@@ -172,18 +173,25 @@ protected:
         switch( aField.GetId() )
         {
         case FIELD_T::DATASHEET:
+        {
             text = m_symbol->GetDatasheetField().GetShownText( false );
 
-            if( text.IsEmpty() || text == wxT( "~" ) )
+            bool missing = text.IsEmpty() || text == wxT( "~" );
+            bool handler = HasDatasheetHandler();
+
+            if( missing && !handler )
             {
                 fieldhtml.Replace( wxS( "__VALUE__" ), text );
             }
             else
             {
                 wxString datasheetlink = LinkFormat;
-                datasheetlink.Replace( wxS( "__HREF__" ), EscapeHTML( text ) );
+                datasheetlink.Replace( wxS( "__HREF__" ),
+                                       handler ? DATASHEET_HANDLER_HREF : EscapeHTML( text ) );
 
-                if( text.Length() > 75 )
+                if( missing )
+                    text = _( "Show" );
+                else if( text.Length() > 75 )
                     text = text.Left( 72 ) + wxT( "..." );
 
                 datasheetlink.Replace( wxS( "__TEXT__" ), EscapeHTML( text ) );
@@ -192,6 +200,7 @@ protected:
             }
 
             break;
+        }
 
         case FIELD_T::VALUE:
             // showing the value just repeats the name, so that's not much use...

@@ -839,6 +839,14 @@ public:
      */
     void GetFields( std::vector<PCB_FIELD*>& aVector, bool aVisibleOnly ) const;
 
+    /// Return the names and shown text of all fields, in field order, for the datasheet handler.
+    DATASHEET_FIELDS GetDatasheetFields() const
+    {
+        std::vector<PCB_FIELD*> fields;
+        GetFields( fields, false );
+        return ::GetDatasheetFields( fields );
+    }
+
     /**
      * Return a reference to the deque holding the footprint's fields
      */

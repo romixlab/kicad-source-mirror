@@ -27,7 +27,7 @@
 #include <base_units.h>
 #include <bitmaps.h>
 #include <confirm.h>
-#include <eda_doc.h>
+#include <datasheet_handler.h>
 #include <wildcards_and_files_ext.h>
 #include <schematic_settings.h>
 #include <general.h>
@@ -99,12 +99,11 @@ class FIELDS_EDITOR_GRID_TRICKS : public GRID_TRICKS
 public:
     FIELDS_EDITOR_GRID_TRICKS( DIALOG_SYMBOL_FIELDS_TABLE* aParent, WX_GRID* aGrid,
                                VIEW_CONTROLS_GRID_DATA_MODEL* aViewFieldsData,
-                               FIELDS_EDITOR_GRID_DATA_MODEL* aDataModel, EMBEDDED_FILES* aFiles ) :
+                               FIELDS_EDITOR_GRID_DATA_MODEL* aDataModel ) :
             GRID_TRICKS( aGrid ),
             m_dlg( aParent ),
             m_viewControlsDataModel( aViewFieldsData ),
-            m_dataModel( aDataModel ),
-            m_files( aFiles )
+            m_dataModel( aDataModel )
     {}
 
 protected:
@@ -146,9 +145,7 @@ protected:
         }
         else if (event.GetId() == MYID_SHOW_DATASHEET )
         {
-            wxString datasheet_uri = m_grid->GetCellValue( row, col );
-            GetAssociatedDocument( m_dlg, datasheet_uri, &m_dlg->Prj(), PROJECT_SCH::SchSearchS( &m_dlg->Prj() ),
-                                   { m_files } );
+            m_dlg->ShowDatasheet( row );
         }
         else if( event.GetId() >= GRIDTRICKS_FIRST_SHOWHIDE )
         {
@@ -183,7 +180,6 @@ private:
     DIALOG_SYMBOL_FIELDS_TABLE*    m_dlg;
     VIEW_CONTROLS_GRID_DATA_MODEL* m_viewControlsDataModel;
     FIELDS_EDITOR_GRID_DATA_MODEL* m_dataModel;
-    EMBEDDED_FILES*                m_files;
 };
 
 
@@ -253,7 +249,7 @@ DIALOG_SYMBOL_FIELDS_TABLE::DIALOG_SYMBOL_FIELDS_TABLE( SCH_EDIT_FRAME* parent, 
     m_filter->SetDescriptiveText( _( "Filter" ) );
 
     attr = new wxGridCellAttr;
-    attr->SetEditor( new GRID_CELL_URL_EDITOR( this, PROJECT_SCH::SchSearchS( &Prj() ), { &m_parent->Schematic() } ) );
+    attr->SetEditor( newDatasheetEditor() );
     m_dataModel = new FIELDS_EDITOR_GRID_DATA_MODEL( m_symbolsList, attr );
 
     m_grid->UseNativeColHeader( true );
@@ -267,8 +263,8 @@ DIALOG_SYMBOL_FIELDS_TABLE::DIALOG_SYMBOL_FIELDS_TABLE( SCH_EDIT_FRAME* parent, 
     m_grid->SetSelectionMode( wxGrid::wxGridSelectCells );
 
     // add Cut, Copy, and Paste to wxGrid
-    m_grid->PushEventHandler( new FIELDS_EDITOR_GRID_TRICKS( this, m_grid, m_viewControlsDataModel, m_dataModel,
-                                                             &m_parent->Schematic() ) );
+    m_grid->PushEventHandler( new FIELDS_EDITOR_GRID_TRICKS( this, m_grid, m_viewControlsDataModel,
+                                                             m_dataModel ) );
 
     m_variantListBox->Set( parent->Schematic().GetVariantNamesForUI() );
 
@@ -436,8 +432,7 @@ void DIALOG_SYMBOL_FIELDS_TABLE::SetupColumnProperties( int aCol )
     else if( m_dataModel->GetColFieldName( aCol ) == GetCanonicalFieldName( FIELD_T::DATASHEET ) )
     {
         // set datasheet column viewer button
-        attr->SetEditor( new GRID_CELL_URL_EDITOR( this, PROJECT_SCH::SchSearchS( &Prj() ),
-                                                   { &m_parent->Schematic() } ) );
+        attr->SetEditor( newDatasheetEditor() );
         m_dataModel->SetColAttr( attr, aCol );
     }
     else if( m_dataModel->ColIsQuantity( aCol ) || m_dataModel->ColIsItemNumber( aCol ) )
@@ -1108,6 +1103,40 @@ void DIALOG_SYMBOL_FIELDS_TABLE::OnColMove( wxGridEvent& aEvent )
             } );
 
     syncBomPresetSelection();
+}
+
+
+GRID_CELL_URL_EDITOR* DIALOG_SYMBOL_FIELDS_TABLE::newDatasheetEditor()
+{
+    GRID_CELL_URL_EDITOR* editor = new GRID_CELL_URL_EDITOR( this, PROJECT_SCH::SchSearchS( &Prj() ),
+                                                             { &m_parent->Schematic() } );
+
+    editor->SetOpener(
+            [this]( const wxString& aUrl )
+            {
+                ShowDatasheet( m_grid->GetGridCursorRow(), aUrl );
+            } );
+
+    return editor;
+}
+
+
+void DIALOG_SYMBOL_FIELDS_TABLE::ShowDatasheet( int aRow, const std::optional<wxString>& aDatasheet )
+{
+    DATASHEET_FIELDS fields;
+
+    for( int col = 0; col < m_dataModel->GetNumberCols(); ++col )
+    {
+        wxString name = m_dataModel->GetColFieldName( col );
+
+        if( aDatasheet && name == DATASHEET_FIELD_NAME )
+            fields.emplace_back( name, *aDatasheet );
+        else
+            fields.emplace_back( name, m_dataModel->GetResolvedValue( aRow, col ) );
+    }
+
+    OpenDatasheet( this, fields, &Prj(), PROJECT_SCH::SchSearchS( &Prj() ),
+                   { &m_parent->Schematic() } );
 }
 
 

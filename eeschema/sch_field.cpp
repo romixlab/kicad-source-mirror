@@ -1797,3 +1797,14 @@ static struct SCH_FIELD_DESC
 
 DECLARE_ENUM_TO_WXANY( GR_TEXT_H_ALIGN_T )
 DECLARE_ENUM_TO_WXANY( GR_TEXT_V_ALIGN_T )
+
+
+DATASHEET_FIELDS GetDatasheetFields( const std::vector<SCH_FIELD*>& aFields )
+{
+    DATASHEET_FIELDS fields;
+
+    for( const SCH_FIELD* field : aFields )
+        fields.emplace_back( field->GetName(), field->GetShownText( false ) );
+
+    return fields;
+}

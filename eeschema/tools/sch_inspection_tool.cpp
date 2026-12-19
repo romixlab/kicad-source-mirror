@@ -41,7 +41,7 @@
 #include <sch_edit_frame.h>
 #include <symbol_edit_frame.h>
 #include <symbol_viewer_frame.h>
-#include <eda_doc.h>
+#include <datasheet_handler.h>
 #include <sch_marker.h>
 #include <project.h>
 #include <project_sch.h>
@@ -467,7 +467,7 @@ int SCH_INSPECTION_TOOL::RunSimulation( const TOOL_EVENT& aEvent )
 
 int SCH_INSPECTION_TOOL::ShowDatasheet( const TOOL_EVENT& aEvent )
 {
-    wxString datasheet;
+    DATASHEET_FIELDS             fields;
     std::vector<EMBEDDED_FILES*> filesStack;
 
     if( m_frame->IsType( FRAME_SCH_SYMBOL_EDITOR ) )
@@ -477,7 +477,7 @@ int SCH_INSPECTION_TOOL::ShowDatasheet( const TOOL_EVENT& aEvent )
         if( !symbol )
             return 0;
 
-        datasheet = symbol->GetDatasheetField().GetText();
+        fields = symbol->GetDatasheetFields();
         filesStack.push_back( symbol );
     }
     else if( m_frame->IsType( FRAME_SCH_VIEWER ) )
@@ -487,7 +487,7 @@ int SCH_INSPECTION_TOOL::ShowDatasheet( const TOOL_EVENT& aEvent )
         if( !entry )
             return 0;
 
-        datasheet = entry->GetDatasheetField().GetText();
+        fields = entry->GetDatasheetFields();
         filesStack.push_back( entry );
     }
     else if( m_frame->IsType( FRAME_SCH ) )
@@ -498,25 +498,23 @@ int SCH_INSPECTION_TOOL::ShowDatasheet( const TOOL_EVENT& aEvent )
             return 0;
 
         SCH_SYMBOL* symbol = (SCH_SYMBOL*) selection.Front();
-        SCH_FIELD*  field = symbol->GetField( FIELD_T::DATASHEET );
 
-        // Use GetShownText() to resolve any text variables, but don't allow adding extra text
-        // (ie: the field name)
-        datasheet = field->GetShownText( &symbol->Schematic()->CurrentSheet(), false );
+        // Shown text resolves text variables without adding extra text (ie: the field name)
+        fields = symbol->GetDatasheetFields();
         filesStack.push_back( symbol->Schematic() );
 
         if( symbol->GetLibSymbolRef() )
             filesStack.push_back( symbol->GetLibSymbolRef().get() );
     }
 
-    if( datasheet.IsEmpty() || datasheet == wxS( "~" ) )
+    if( fields.empty() || !CanShowDatasheet( fields ) )
     {
         m_frame->ShowInfoBarError( _( "No datasheet defined." ) );
     }
     else
     {
-        GetAssociatedDocument( m_frame, datasheet, &m_frame->Prj(),
-                               PROJECT_SCH::SchSearchS( &m_frame->Prj() ), filesStack );
+        OpenDatasheet( m_frame, fields, &m_frame->Prj(), PROJECT_SCH::SchSearchS( &m_frame->Prj() ),
+                       filesStack );
     }
 
     return 0;

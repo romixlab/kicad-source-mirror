@@ -284,6 +284,12 @@ public:
 
     virtual wxString GenerateInfo( const LIB_ID& aLibId, int aUnit ) { return wxEmptyString; }
 
+    /**
+     * Show the datasheet of a library item through the datasheet handler, with the item's
+     * fields.  The details pane links DATASHEET_HANDLER_HREF to this.
+     */
+    virtual void ShowDatasheet( wxWindow* aParent, const LIB_ID& aLibId ) {}
+
     virtual bool HasPreview( const wxDataViewItem& aItem ) { return false; }
     virtual void ShowPreview( wxWindow* aParent, const wxDataViewItem& aItem ) {}
     virtual void ShutdownPreview( wxWindow* aParent ) {}

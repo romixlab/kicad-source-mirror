@@ -33,6 +33,7 @@
 #include <string_utils.h>
 #include "scintilla_tricks.h"
 #include <algorithm>
+#include <datasheet_handler.h>
 
 class SCH_EDIT_FRAME;
 class SCH_TEXT;
@@ -489,3 +490,9 @@ inline void SetFieldValue( std::vector<SCH_FIELD>& aFields, const wxString& aFie
     aFields.back().SetText( aValue );
     aFields.back().SetVisible( aIsVisible );
 }
+
+
+/**
+ * Return the names and shown text of \a aFields, in the order given, for the datasheet handler.
+ */
+DATASHEET_FIELDS GetDatasheetFields( const std::vector<SCH_FIELD*>& aFields );

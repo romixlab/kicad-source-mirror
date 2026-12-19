@@ -150,6 +150,9 @@ public:
         int local_history_debounce;
         wxString text_editor;
         wxString file_explorer;
+
+        /// Command template run to show a datasheet; empty opens the Datasheet field.
+        wxString datasheet_handler;
         int file_history_size;
         wxString language;
         wxString pdf_viewer_name;

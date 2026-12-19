@@ -333,7 +333,7 @@ void SYMBOL_VIEWER_FRAME::setupUIConditions()
             [this]( const SELECTION& )
             {
                 LIB_SYMBOL* symbol = GetSelectedSymbol();
-                return symbol && !symbol->GetDatasheetField().GetText().IsEmpty();
+                return symbol && CanShowDatasheet( symbol->GetDatasheetFields() );
             };
 
     mgr->SetConditions( ACTIONS::showDatasheet,             ENABLE( haveDatasheetCond ) );

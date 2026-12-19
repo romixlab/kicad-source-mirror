@@ -38,6 +38,9 @@
 #include <schematic.h>
 #include <sch_symbol.h>
 #include <sch_field.h>
+#include <lib_symbol.h>
+#include <project_sch.h>
+#include <datasheet_handler.h>
 #include <template_fieldnames.h>
 #include <settings/color_settings.h>
 #include <string_utils.h>
@@ -340,6 +343,45 @@ SCH_PROPERTIES_PANEL::SCH_PROPERTIES_PANEL( wxWindow* aParent, SCH_BASE_FRAME* a
         PG_URL_EDITOR* urlEditor = new PG_URL_EDITOR( m_frame );
         m_urlEditorInstance = static_cast<PG_URL_EDITOR*>( wxPropertyGrid::RegisterEditorClass( urlEditor ) );
     }
+
+    m_urlEditorInstance->SetOpener(
+            [this]( const wxString& aUrl )
+            {
+                showDatasheet( aUrl );
+            } );
+}
+
+
+void SCH_PROPERTIES_PANEL::showDatasheet( const wxString& aUrl )
+{
+    DATASHEET_FIELDS             fields = { { DATASHEET_FIELD_NAME, aUrl } };
+    std::vector<EMBEDDED_FILES*> filesStack;
+
+    if( SYMBOL* symbol = dynamic_cast<SYMBOL*>( getFrontItem() ) )
+    {
+        fields = symbol->GetDatasheetFields();
+
+        for( auto& [name, value] : fields )
+        {
+            if( name == DATASHEET_FIELD_NAME )
+                value = aUrl;
+        }
+
+        if( SCH_SYMBOL* schSymbol = dynamic_cast<SCH_SYMBOL*>( symbol ) )
+        {
+            filesStack.push_back( schSymbol->Schematic() );
+
+            if( schSymbol->GetLibSymbolRef() )
+                filesStack.push_back( schSymbol->GetLibSymbolRef().get() );
+        }
+        else if( LIB_SYMBOL* libSymbol = dynamic_cast<LIB_SYMBOL*>( symbol ) )
+        {
+            filesStack.push_back( libSymbol );
+        }
+    }
+
+    OpenDatasheet( m_frame, fields, &m_frame->Prj(), PROJECT_SCH::SchSearchS( &m_frame->Prj() ),
+                   filesStack );
 }
 
 
@@ -348,6 +390,7 @@ SCH_PROPERTIES_PANEL::~SCH_PROPERTIES_PANEL()
     m_unitEditorInstance->UpdateFrame( nullptr );
     m_fpEditorInstance->UpdateFrame( nullptr );
     m_urlEditorInstance->UpdateFrame( nullptr );
+    m_urlEditorInstance->SetOpener( nullptr );
 }
 
 

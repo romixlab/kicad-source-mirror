@@ -27,6 +27,7 @@
 
 #include <pcb_text.h>
 #include <template_fieldnames.h>
+#include <datasheet_handler.h>
 
 class BOARD_DESIGN_SETTINGS;
 
@@ -147,5 +148,11 @@ private:
     int      m_ordinal;      ///< Sort order for non-mandatory fields
     wxString m_name;
 };
+
+
+/**
+ * Return the names and shown text of \a aFields, in the order given, for the datasheet handler.
+ */
+DATASHEET_FIELDS GetDatasheetFields( const std::vector<PCB_FIELD*>& aFields );
 
 #endif

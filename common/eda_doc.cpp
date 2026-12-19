@@ -60,6 +60,42 @@ static const wxFileTypeInfo EDAfallbacks[] =
 };
 
 
+wxString ResolveEmbeddedDocument( const wxString& aUri,
+                                  const std::vector<EMBEDDED_FILES*>& aFilesStack )
+{
+    if( aFilesStack.empty() )
+    {
+        wxLogTrace( wxT( "KICAD_EMBED" ),
+                    wxT( "No EMBEDDED_FILES object provided for kicad_embed URI" ) );
+        return wxEmptyString;
+    }
+
+    if( !aUri.starts_with( FILEEXT::KiCadUriPrefix + "://" ) )
+    {
+        wxLogTrace( wxT( "KICAD_EMBED" ), wxT( "Invalid kicad_embed URI '%s'" ), aUri );
+        return wxEmptyString;
+    }
+
+    wxString   name = aUri.Mid( wxString( FILEEXT::KiCadUriPrefix + "://" ).length() );
+    wxFileName temp_file = aFilesStack[0]->GetTemporaryFileName( name );
+    int        ii = 1;
+
+    while( !temp_file.IsOk() && ii < (int) aFilesStack.size() )
+        temp_file = aFilesStack[ii++]->GetTemporaryFileName( name );
+
+    if( !temp_file.IsOk() )
+    {
+        wxLogTrace( wxT( "KICAD_EMBED" ),
+                    wxT( "Failed to get temp file '%s' for kicad_embed URI" ), name );
+        return wxEmptyString;
+    }
+
+    wxLogTrace( wxT( "KICAD_EMBED" ), wxT( "Opening embedded file '%s' as '%s'" ), name,
+                temp_file.GetFullPath() );
+    return temp_file.GetFullPath();
+}
+
+
 bool GetAssociatedDocument( wxWindow* aParent, const wxString& aDocName, PROJECT* aProject,
                             SEARCH_STACK* aPaths, std::vector<EMBEDDED_FILES*> aFilesStack )
 {
@@ -88,40 +124,10 @@ bool GetAssociatedDocument( wxWindow* aParent, const wxString& aDocName, PROJECT
             }
             else
             {
-                if( aFilesStack.empty() )
-                {
-                    wxLogTrace( wxT( "KICAD_EMBED" ),
-                                wxT( "No EMBEDDED_FILES object provided for kicad_embed URI" ) );
+                docname = ResolveEmbeddedDocument( docname, aFilesStack );
+
+                if( docname.IsEmpty() )
                     return false;
-                }
-
-                if( !docname.starts_with( FILEEXT::KiCadUriPrefix + "://" ) )
-                {
-                    wxLogTrace( wxT( "KICAD_EMBED" ),
-                                wxT( "Invalid kicad_embed URI '%s'" ), docname );
-                    return false;
-                }
-
-                docname = docname.Mid( wxString( FILEEXT::KiCadUriPrefix + "://" ).length() );
-
-                wxFileName temp_file = aFilesStack[0]->GetTemporaryFileName( docname );
-                int        ii = 1;
-
-                while( !temp_file.IsOk() && ii < (int) aFilesStack.size() )
-                    temp_file = aFilesStack[ii++]->GetTemporaryFileName( docname );
-
-                if( !temp_file.IsOk() )
-                {
-                    wxLogTrace( wxT( "KICAD_EMBED" ),
-                                wxT( "Failed to get temp file '%s' for kicad_embed URI" ), docname );
-                    return false;
-                }
-
-                wxLogTrace( wxT( "KICAD_EMBED" ),
-                            wxT( "Opening embedded file '%s' as '%s'" ),
-                            docname,
-                            temp_file.GetFullPath() );
-                docname = temp_file.GetFullPath();
             }
         }
     }

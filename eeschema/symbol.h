@@ -150,6 +150,14 @@ public:
 
     virtual void GetFields( std::vector<SCH_FIELD*>& aVector, bool aVisibleOnly ) const = 0;
 
+    /// Return the names and shown text of all fields, in field order, for the datasheet handler.
+    virtual DATASHEET_FIELDS GetDatasheetFields() const
+    {
+        std::vector<SCH_FIELD*> fields;
+        GetFields( fields, false );
+        return ::GetDatasheetFields( fields );
+    }
+
     virtual std::vector<SCH_PIN*> GetPins() const = 0;
 
     /**

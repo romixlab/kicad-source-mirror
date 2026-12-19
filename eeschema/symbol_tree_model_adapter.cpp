@@ -31,6 +31,9 @@
 #include <widgets/wx_progress_reporters.h>
 #include <dialogs/html_message_box.h>
 #include <generate_alias_info.h>
+#include <lib_symbol.h>
+#include <project_sch.h>
+#include <settings/settings_manager.h>
 #include <sch_base_frame.h>
 #include <locale_io.h>
 #include <string_utils.h>
@@ -240,4 +243,28 @@ void SYMBOL_TREE_MODEL_ADAPTER::AddLibrary( wxString const& aLibNickname, bool p
 wxString SYMBOL_TREE_MODEL_ADAPTER::GenerateInfo( LIB_ID const& aLibId, int aUnit )
 {
     return GenerateAliasInfo( m_adapter, aLibId, aUnit );
+}
+
+
+void SYMBOL_TREE_MODEL_ADAPTER::ShowDatasheet( wxWindow* aParent, const LIB_ID& aLibId )
+{
+    LIB_SYMBOL* symbol = nullptr;
+
+    try
+    {
+        symbol = m_adapter->LoadSymbol( aLibId );
+    }
+    catch( const IO_ERROR& ioe )
+    {
+        wxLogTrace( traceLibraries, "Error loading symbol %s: %s", aLibId.Format().wx_str(),
+                    ioe.What() );
+    }
+
+    if( !symbol )
+        return;
+
+    PROJECT& prj = Pgm().GetSettingsManager().Prj();
+
+    OpenDatasheet( aParent, symbol->GetDatasheetFields(), &prj, PROJECT_SCH::SchSearchS( &prj ),
+                   { symbol } );
 }

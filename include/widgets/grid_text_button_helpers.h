@@ -35,6 +35,7 @@
 #include <search_stack.h>
 #include <widgets/grid_text_helpers.h>
 #include <kicommon.h>
+#include <functional>
 
 
 class wxGrid;
@@ -101,15 +102,28 @@ public:
 
     wxGridCellEditor* Clone() const override
     {
-        return new GRID_CELL_URL_EDITOR( m_dlg );
+        GRID_CELL_URL_EDITOR* clone = new GRID_CELL_URL_EDITOR( m_dlg, m_searchStack, m_filesStack );
+        clone->m_opener = m_opener;
+        return clone;
     }
 
     void Create( wxWindow* aParent, wxWindowID aId, wxEvtHandler* aEventHandler ) override;
+
+    /**
+     * Set what the button does with a non-empty URL in place of GetAssociatedDocument(), such
+     * as showing the datasheet with the other fields of the item.
+     */
+    void SetOpener( std::function<void( const wxString& aUrl )> aOpener )
+    {
+        m_opener = std::move( aOpener );
+    }
 
 protected:
     DIALOG_SHIM*                 m_dlg;
     SEARCH_STACK*                m_searchStack;     // No ownership.
     std::vector<EMBEDDED_FILES*> m_filesStack;      // No ownership.
+
+    std::function<void( const wxString& aUrl )> m_opener;
 };
 
 

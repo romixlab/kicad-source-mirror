@@ -1564,6 +1564,29 @@ void LIB_SYMBOL::SetFields( const std::vector<SCH_FIELD>& aFieldsList )
 }
 
 
+DATASHEET_FIELDS LIB_SYMBOL::GetDatasheetFields() const
+{
+    DATASHEET_FIELDS fields = SYMBOL::GetDatasheetFields();
+
+    if( std::shared_ptr<LIB_SYMBOL> parent = IsDerived() ? m_parent.lock() : nullptr )
+    {
+        for( const auto& [parentName, parentValue] : parent->GetDatasheetFields() )
+        {
+            bool own = std::any_of( fields.begin(), fields.end(),
+                                    [&]( const auto& aField )
+                                    {
+                                        return aField.first == parentName;
+                                    } );
+
+            if( !own )
+                fields.emplace_back( parentName, parentValue );
+        }
+    }
+
+    return fields;
+}
+
+
 void LIB_SYMBOL::GetFields( std::vector<SCH_FIELD*>& aList, bool aVisibleOnly ) const
 {
     for( const SCH_ITEM& item : m_drawings[SCH_FIELD_T] )

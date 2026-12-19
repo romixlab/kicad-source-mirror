@@ -338,6 +338,9 @@ public:
      */
     void GetFields( std::vector<SCH_FIELD*>& aList, bool aVisibleOnly = false ) const override;
 
+    /// Return the fields as SYMBOL does, followed by the fields a derived symbol inherits.
+    DATASHEET_FIELDS GetDatasheetFields() const override;
+
     /**
      * Create a copy of the SCH_FIELDs, sorted in ordinal order.
      */

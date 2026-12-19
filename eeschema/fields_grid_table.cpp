@@ -38,7 +38,7 @@
 #include <wildcards_and_files_ext.h>
 #include <project/project_file.h>
 #include <project/net_settings.h>
-#include "eda_doc.h"
+#include <datasheet_handler.h>
 #include "widgets/grid_color_swatch_helpers.h"
 #include "font/fontconfig.h"
 #include "font/kicad_font_name.h"
@@ -315,6 +315,11 @@ void FIELDS_GRID_TABLE::initGrid( WX_GRID* aGrid )
     SEARCH_STACK* prjSearchStack = PROJECT_SCH::SchSearchS( &m_frame->Prj() );
     GRID_CELL_URL_EDITOR* urlEditor = new GRID_CELL_URL_EDITOR( m_dialog, prjSearchStack, m_filesStack );
     urlEditor->SetValidator( m_urlValidator );
+    urlEditor->SetOpener(
+            [this]( const wxString& aUrl )
+            {
+                ShowDatasheet( aUrl );
+            } );
     m_urlAttr->SetEditor( urlEditor );
 
     m_nonUrlAttr = new wxGridCellAttr;
@@ -1188,6 +1193,26 @@ void FIELDS_GRID_TABLE::DetachFields()
 }
 
 
+void FIELDS_GRID_TABLE::ShowDatasheet( const wxString& aDatasheet )
+{
+    std::vector<SCH_FIELD*> fieldPtrs;
+
+    for( SCH_FIELD& field : *this )
+        fieldPtrs.push_back( &field );
+
+    DATASHEET_FIELDS fields = GetDatasheetFields( fieldPtrs );
+
+    for( auto& [name, value] : fields )
+    {
+        if( name == DATASHEET_FIELD_NAME )
+            value = aDatasheet;
+    }
+
+    OpenDatasheet( m_dialog, fields, &m_frame->Prj(), PROJECT_SCH::SchSearchS( &m_frame->Prj() ),
+                   m_filesStack );
+}
+
+
 int FIELDS_GRID_TRICKS::getFieldRow( FIELD_T aFieldId )
 {
     return static_cast<FIELDS_GRID_TABLE*>( m_grid->GetTable() )->GetFieldRow( aFieldId );
@@ -1234,8 +1259,7 @@ void FIELDS_GRID_TRICKS::doPopupSelection( wxCommandEvent& event )
     {
         wxString datasheet_uri = m_grid->GetCellValue( getFieldRow( FIELD_T::DATASHEET ), FDC_VALUE );
 
-        GetAssociatedDocument( m_dlg, datasheet_uri, &m_dlg->Prj(), PROJECT_SCH::SchSearchS( &m_dlg->Prj() ),
-                               m_filesStack );
+        static_cast<FIELDS_GRID_TABLE*>( m_grid->GetTable() )->ShowDatasheet( datasheet_uri );
     }
     else
     {

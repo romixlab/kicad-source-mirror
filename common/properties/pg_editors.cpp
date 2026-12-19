@@ -652,6 +652,10 @@ bool PG_URL_EDITOR::OnEvent( wxPropertyGrid* aGrid, wxPGProperty* aProperty, wxW
                                                                          filename ) );
             }
         }
+        else if( m_opener )
+        {
+            m_opener( filename );
+        }
         else
         {
             GetAssociatedDocument( m_frame, filename, &m_frame->Prj() );

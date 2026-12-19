@@ -28,6 +28,10 @@
 #include <footprint_library_adapter.h>
 #include <footprint.h>
 #include <generate_footprint_info.h>
+#include <settings/settings_manager.h>
+#include <trace_helpers.h>
+#include <wx/log.h>
+#include <memory>
 
 #include "fp_tree_model_adapter.h"
 
@@ -77,4 +81,35 @@ void FP_TREE_MODEL_ADAPTER::AddLibraries( EDA_BASE_FRAME* aParent )
 wxString FP_TREE_MODEL_ADAPTER::GenerateInfo( LIB_ID const& aLibId, int aUnit )
 {
     return GenerateFootprintInfo( m_libs, aLibId );
+}
+
+
+void FP_TREE_MODEL_ADAPTER::ShowDatasheet( wxWindow* aParent, const LIB_ID& aLibId )
+{
+    std::unique_ptr<FOOTPRINT> footprint;
+
+    try
+    {
+        footprint.reset( m_libs->LoadFootprint( aLibId, false ) );
+    }
+    catch( const IO_ERROR& ioe )
+    {
+        wxLogTrace( traceLibraries, "Error loading footprint %s: %s", aLibId.Format().wx_str(),
+                    ioe.What() );
+    }
+
+    if( !footprint )
+        return;
+
+    std::optional<wxString> url = GetFootprintDocumentationURL( *footprint );
+    DATASHEET_FIELDS        fields = footprint->GetDatasheetFields();
+
+    for( auto& [name, value] : fields )
+    {
+        if( name == DATASHEET_FIELD_NAME )
+            value = url.value_or( wxString() );
+    }
+
+    OpenDatasheet( aParent, fields, &Pgm().GetSettingsManager().Prj(), nullptr,
+                   { footprint.get() } );
 }

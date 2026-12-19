@@ -62,5 +62,9 @@ private:
     void ShowFileManagerWidgets( bool aBool );
     void setPdfViewerPathState();
 
+    /// Add the datasheet handler row below the file manager row.
+    void addDatasheetHandlerRow();
+
     ZOOM_CORRECTION_CTRL* m_zoomCorrectionCtrl;
+    wxTextCtrl*           m_datasheetHandler;
 };

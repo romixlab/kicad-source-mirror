@@ -95,6 +95,21 @@ PCB_FIELDS_GRID_TABLE::PCB_FIELDS_GRID_TABLE( PCB_BASE_FRAME* aFrame, DIALOG_SHI
     m_urlAttr = new wxGridCellAttr;
     GRID_CELL_URL_EDITOR* urlEditor = new GRID_CELL_URL_EDITOR( m_dialog, nullptr, aFilesStack );
     urlEditor->SetValidator( m_urlValidator );
+    urlEditor->SetOpener(
+            [this, aFilesStack]( const wxString& aUrl )
+            {
+                DATASHEET_FIELDS fields;
+
+                for( const PCB_FIELD& field : *this )
+                {
+                    if( field.GetName() == DATASHEET_FIELD_NAME )
+                        fields.emplace_back( field.GetName(), aUrl );
+                    else
+                        fields.emplace_back( field.GetName(), field.GetShownText( false ) );
+                }
+
+                OpenDatasheet( m_dialog, fields, &m_frame->Prj(), nullptr, aFilesStack );
+            } );
     m_urlAttr->SetEditor( urlEditor );
 
     m_eval = std::make_unique<NUMERIC_EVALUATOR>( m_frame->GetUserUnits() );

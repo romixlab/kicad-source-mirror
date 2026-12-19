@@ -24,7 +24,7 @@
 #include <bitmaps.h>
 #include <common.h>
 #include <confirm.h>
-#include <eda_doc.h>
+#include <datasheet_handler.h>
 #include <lib_fields_data_model.h>
 #include <grid_tricks.h>
 #include <kiface_base.h>
@@ -219,8 +219,7 @@ protected:
         }
         else if (event.GetId() == MYID_SHOW_DATASHEET )
         {
-            wxString datasheet_uri = m_grid->GetCellValue( row, col );
-            GetAssociatedDocument( m_dlg, datasheet_uri, &m_dlg->Prj(), PROJECT_SCH::SchSearchS( &m_dlg->Prj() ) );
+            m_dlg->ShowDatasheet( row );
         }
         else if( event.GetId() >= GRIDTRICKS_FIRST_SHOWHIDE )
         {
@@ -434,7 +433,15 @@ void DIALOG_LIB_FIELDS_TABLE::SetupColumnProperties( int aCol )
     else if( m_dataModel->GetColFieldName( aCol ) == GetCanonicalFieldName( FIELD_T::DATASHEET ) )
     {
         // set datasheet column viewer button
-        attr->SetEditor( new GRID_CELL_URL_EDITOR( this, PROJECT_SCH::SchSearchS( &Prj() ) ) );
+        GRID_CELL_URL_EDITOR* urlEditor = new GRID_CELL_URL_EDITOR( this, PROJECT_SCH::SchSearchS( &Prj() ) );
+
+        urlEditor->SetOpener(
+                [this]( const wxString& aUrl )
+                {
+                    ShowDatasheet( m_grid->GetGridCursorRow(), aUrl );
+                } );
+
+        attr->SetEditor( urlEditor );
         m_dataModel->SetColAttr( attr, aCol );
     }
     else if( m_dataModel->ColIsCheck( aCol ) )
@@ -1191,6 +1198,24 @@ void DIALOG_LIB_FIELDS_TABLE::OnColMove(wxGridEvent& aEvent)
 
                 m_grid->ForceRefresh();
             } );
+}
+
+
+void DIALOG_LIB_FIELDS_TABLE::ShowDatasheet( int aRow, const std::optional<wxString>& aDatasheet )
+{
+    DATASHEET_FIELDS fields;
+
+    for( int col = 0; col < m_dataModel->GetNumberCols(); ++col )
+    {
+        wxString name = m_dataModel->GetColFieldName( col );
+
+        if( aDatasheet && name == DATASHEET_FIELD_NAME )
+            fields.emplace_back( name, *aDatasheet );
+        else
+            fields.emplace_back( name, m_dataModel->GetValue( aRow, col ) );
+    }
+
+    OpenDatasheet( this, fields, &Prj(), PROJECT_SCH::SchSearchS( &Prj() ) );
 }
 
 

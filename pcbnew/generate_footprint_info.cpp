@@ -19,6 +19,7 @@
  */
 
 #include <generate_footprint_info.h>
+#include <datasheet_handler.h>
 #include <ki_exception.h>
 #include <string_utils.h>
 #include <footprint.h>
@@ -160,9 +161,13 @@ public:
             keywordsHtml.Replace( "__KEYWORDS__", EscapeHTML( keywords ) );
 
             wxString docHtml = DocFormat;
-            docHtml.Replace( "__HREF__", EscapeHTML( doc ) );
+            bool     handler = HasDatasheetHandler();
 
-            if( doc.Length() > 75 )
+            docHtml.Replace( "__HREF__", handler ? DATASHEET_HANDLER_HREF : EscapeHTML( doc ) );
+
+            if( handler && doc.IsEmpty() )
+                doc = _( "Show" );
+            else if( doc.Length() > 75 )
                 doc = doc.Left( 72 ) + wxT( "..." );
 
             docHtml.Replace( "__TEXT__", EscapeHTML( doc ) );

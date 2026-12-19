@@ -81,6 +81,9 @@ protected:
      */
     EDA_ITEM* getFrontItem();
 
+    /// Show the datasheet \a aUrl with the fields of the selected footprint.
+    void showDatasheet( const wxString& aUrl );
+
 protected:
     PCB_BASE_EDIT_FRAME* m_frame;
     PROPERTY_MANAGER&    m_propMgr;

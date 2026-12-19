@@ -211,12 +211,14 @@ class TEXT_BUTTON_URL : public wxComboCtrl
 {
 public:
     TEXT_BUTTON_URL( wxWindow* aParent, DIALOG_SHIM* aParentDlg, SEARCH_STACK* aSearchStack,
-                     std::vector<EMBEDDED_FILES*> aFilesStack ) :
+                     std::vector<EMBEDDED_FILES*> aFilesStack,
+                     std::function<void( const wxString& )> aOpener ) :
             wxComboCtrl( aParent, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize( 0, 0 ),
                          wxTE_PROCESS_ENTER | wxBORDER_NONE ),
             m_dlg( aParentDlg ),
             m_searchStack( aSearchStack ),
-            m_filesStack( aFilesStack )
+            m_filesStack( aFilesStack ),
+            m_opener( std::move( aOpener ) )
     {
         UpdateButtonBitmaps();
 
@@ -275,6 +277,10 @@ protected:
                 }
             }
         }
+        else if( m_opener )
+        {
+            m_opener( GetValue() );
+        }
         else
         {
             GetAssociatedDocument( m_dlg, GetValue(), &m_dlg->Prj(), m_searchStack, m_filesStack );
@@ -301,12 +307,13 @@ protected:
     DIALOG_SHIM*                 m_dlg;
     SEARCH_STACK*                m_searchStack;     // No ownership of pointer
     std::vector<EMBEDDED_FILES*> m_filesStack;      // No ownership of pointers
+    std::function<void( const wxString& )> m_opener; // Opens a non-empty URL, if set
 };
 
 
 void GRID_CELL_URL_EDITOR::Create( wxWindow* aParent, wxWindowID aId, wxEvtHandler* aEventHandler )
 {
-    m_control = new TEXT_BUTTON_URL( aParent, m_dlg, m_searchStack, m_filesStack );
+    m_control = new TEXT_BUTTON_URL( aParent, m_dlg, m_searchStack, m_filesStack, m_opener );
     WX_GRID::CellEditorSetMargins( Combo() );
 
 #if wxUSE_VALIDATORS

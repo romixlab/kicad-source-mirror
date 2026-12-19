@@ -369,3 +369,14 @@ static struct PCB_FIELD_DESC
         propMgr.Mask( TYPE_HASH( PCB_FIELD ), TYPE_HASH( EDA_TEXT ), _HKI( "Color" ) );
     }
 } _PCB_FIELD_DESC;
+
+
+DATASHEET_FIELDS GetDatasheetFields( const std::vector<PCB_FIELD*>& aFields )
+{
+    DATASHEET_FIELDS fields;
+
+    for( const PCB_FIELD* field : aFields )
+        fields.emplace_back( field->GetName(), field->GetShownText( false ) );
+
+    return fields;
+}

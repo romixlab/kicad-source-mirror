@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <optional>
 #include <dialog_lib_fields_table_base.h>
 #include <sch_reference_list.h>
 #include <lib_fields_data_model.h>
@@ -43,6 +44,12 @@ public:
     bool TransferDataFromWindow() override;
 
     void ShowHideColumn( int aCol, bool aShow );
+
+    /**
+     * Show the datasheet of grid row \a aRow with the row's fields.  \a aDatasheet, when given,
+     * replaces the row's Datasheet value, such as the text of a cell being edited.
+     */
+    void ShowDatasheet( int aRow, const std::optional<wxString>& aDatasheet = std::nullopt );
 
 private:
     void UpdateFieldList();

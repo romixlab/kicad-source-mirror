@@ -348,6 +348,9 @@ COMMON_SETTINGS::COMMON_SETTINGS() :
             &m_System.file_explorer, wxS( "" ) ) );
 #endif
 
+    m_params.emplace_back( new PARAM<wxString>( "system.datasheet_handler",
+            &m_System.datasheet_handler, wxS( "" ) ) );
+
     m_params.emplace_back( new PARAM<int>( "system.file_history_size",
             &m_System.file_history_size, 9 ) );
 

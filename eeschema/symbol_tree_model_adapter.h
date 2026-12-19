@@ -58,6 +58,8 @@ public:
 
     wxString GenerateInfo( LIB_ID const& aLibId, int aUnit ) override;
 
+    void ShowDatasheet( wxWindow* aParent, const LIB_ID& aLibId ) override;
+
 protected:
     /**
      * Constructor; takes a set of libraries to be included in the search.

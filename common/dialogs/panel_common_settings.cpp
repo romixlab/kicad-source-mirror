@@ -46,7 +46,8 @@
  */
 
 PANEL_COMMON_SETTINGS::PANEL_COMMON_SETTINGS( wxWindow* aParent ) :
-        PANEL_COMMON_SETTINGS_BASE( aParent )
+        PANEL_COMMON_SETTINGS_BASE( aParent ),
+        m_datasheetHandler( nullptr )
 {
     // Rendering engine
 #ifdef __WXMAC__
@@ -58,6 +59,8 @@ PANEL_COMMON_SETTINGS::PANEL_COMMON_SETTINGS( wxWindow* aParent ) :
 
     m_textEditorBtn->SetBitmap( KiBitmapBundle( BITMAPS::small_folder ) );
     m_pdfViewerBtn->SetBitmap( KiBitmapBundle( BITMAPS::small_folder ) );
+
+    addDatasheetHandlerRow();
 
     /*
      * Automatic dark mode detection works fine on Mac, so no need for the explicit options.
@@ -174,6 +177,7 @@ bool PANEL_COMMON_SETTINGS::TransferDataFromWindow()
     COMMON_SETTINGS* commonSettings = Pgm().GetCommonSettings();
 
     commonSettings->m_System.file_explorer = m_textCtrlFileManager->GetValue();
+    commonSettings->m_System.datasheet_handler = m_datasheetHandler->GetValue().Strip( wxString::both );
     commonSettings->m_System.file_history_size = m_fileHistorySize->GetValue();
 
     commonSettings->m_Graphics.aa_mode = m_antialiasing->GetSelection();
@@ -279,9 +283,66 @@ void PANEL_COMMON_SETTINGS::ResetPanel()
 }
 
 
+/// Return the sizer that holds \a aChild, searched for below \a aRoot.
+static wxSizer* findParentSizer( wxSizer* aRoot, wxSizer* aChild )
+{
+    for( wxSizerItem* item : aRoot->GetChildren() )
+    {
+        if( wxSizer* sizer = item->GetSizer() )
+        {
+            if( sizer == aChild )
+                return aRoot;
+
+            if( wxSizer* found = findParentSizer( sizer, aChild ) )
+                return found;
+        }
+    }
+
+    return nullptr;
+}
+
+
+void PANEL_COMMON_SETTINGS::addDatasheetHandlerRow()
+{
+    wxBoxSizer*   row = new wxBoxSizer( wxHORIZONTAL );
+    wxStaticText* label = new wxStaticText( this, wxID_ANY, _( "Datasheet handler:" ) );
+
+    m_datasheetHandler = new wxTextCtrl( this, wxID_ANY );
+
+    wxString tip = _( "Program run to show the datasheet of a symbol or footprint.\n"
+                      "{Name} is the value of field Name; {Pattern} with * or ? is every non-empty field "
+                      "whose name matches, one argument each.\n"
+                      "An argument whose fields are empty is dropped, with the flag before it.\n"
+                      "Example: mx3 d {Mpn*} --datasheet {Datasheet}\n"
+                      "Empty: open the Datasheet field." );
+    label->SetToolTip( tip );
+    m_datasheetHandler->SetToolTip( tip );
+
+    row->Add( label, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 5 );
+    row->Add( m_datasheetHandler, 1, wxALIGN_CENTER_VERTICAL, 5 );
+
+    wxSizer* helperApps = findParentSizer( GetSizer(), bSizerFileManager );
+
+    wxCHECK_RET( helperApps, wxS( "helper applications sizer not found" ) );
+
+    size_t index = 0;
+
+    for( wxSizerItem* item : helperApps->GetChildren() )
+    {
+        ++index;
+
+        if( item->GetSizer() == bSizerFileManager )
+            break;
+    }
+
+    helperApps->Insert( index, row, 0, wxEXPAND | wxRIGHT | wxTOP, 5 );
+}
+
+
 void PANEL_COMMON_SETTINGS::applySettingsToPanel( COMMON_SETTINGS& aSettings )
 {
     m_fileHistorySize->SetValue( aSettings.m_System.file_history_size );
+    m_datasheetHandler->SetValue( aSettings.m_System.datasheet_handler );
 
     m_antialiasing->SetSelection( aSettings.m_Graphics.aa_mode );
 

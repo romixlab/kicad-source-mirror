@@ -32,8 +32,17 @@
 #define __INCLUDE__EDA_DOC_H__ 1
 
 #include <kicommon.h>
+#include <vector>
+#include <wx/string.h>
 
 class EMBEDDED_FILES;
+
+/**
+ * Return the temporary file a kicad-embed:// URI stands for, looked up in \a aFilesStack in
+ * order, or an empty string when no file holds it.
+ */
+wxString KICOMMON_API ResolveEmbeddedDocument( const wxString&                     aUri,
+                                               const std::vector<EMBEDDED_FILES*>& aFilesStack );
 
 /**
  * Open a document (file) with the suitable browser.
