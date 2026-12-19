@@ -8,7 +8,7 @@ include( FetchContent )
 
 set( BERC_SOURCE_DIR "" CACHE PATH "A local better_erc checkout; empty: fetch BERC_GIT_TAG" )
 set( BERC_GIT_REPOSITORY "https://github.com/romixlab/better_erc.git" CACHE STRING "better_erc repository" )
-set( BERC_GIT_TAG "60940d6ebf380c56b5228332267a33d6d44f58b5" CACHE STRING "better_erc commit to build" )
+set( BERC_GIT_TAG "db0f679d16852733070e22605d476c51b0d60cc4" CACHE STRING "better_erc commit to build" )
 
 find_package( Corrosion 0.5 QUIET )
 
