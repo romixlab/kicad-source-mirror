@@ -36,7 +36,7 @@ PANEL_SPACEMOUSE_BASE::PANEL_SPACEMOUSE_BASE( wxWindow* parent, wxWindowID id, c
 	m_rotationSpeedLabel->Wrap( -1 );
 	m_gbSizer->Add( m_rotationSpeedLabel, wxGBPosition( 0, 0 ), wxGBSpan( 1, 1 ), wxALIGN_CENTER_VERTICAL, 5 );
 
-	m_rotationSpeed = new wxSlider( this, wxID_ANY, 5, 1, 10, wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL );
+	m_rotationSpeed = new wxSlider( this, wxID_ANY, 5, 1, 30, wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL );
 	m_rotationSpeed->SetToolTip( _("How far to zoom in for each rotation of the mouse wheel") );
 	m_rotationSpeed->SetMinSize( wxSize( 160,-1 ) );
 
@@ -51,7 +51,7 @@ PANEL_SPACEMOUSE_BASE::PANEL_SPACEMOUSE_BASE( wxWindow* parent, wxWindowID id, c
 	m_panSpeedLabel->Wrap( -1 );
 	m_gbSizer->Add( m_panSpeedLabel, wxGBPosition( 3, 0 ), wxGBSpan( 1, 1 ), wxALIGN_CENTER_VERTICAL, 5 );
 
-	m_autoPanSpeed = new wxSlider( this, wxID_ANY, 5, 1, 10, wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL );
+	m_autoPanSpeed = new wxSlider( this, wxID_ANY, 5, 1, 30, wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL );
 	m_autoPanSpeed->SetToolTip( _("How fast to pan when moving an object off the edge of the screen") );
 	m_autoPanSpeed->SetMinSize( wxSize( 160,-1 ) );
 

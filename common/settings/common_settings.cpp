@@ -306,10 +306,10 @@ COMMON_SETTINGS::COMMON_SETTINGS() :
             MOUSE_DRAG_ACTION::NONE ) );
 
     m_params.emplace_back( new PARAM<int>( "spacemouse.rotate_speed",
-            &m_SpaceMouse.rotate_speed, 5, 1, 10 ) );
+            &m_SpaceMouse.rotate_speed, 5, 1, 30 ) );
 
     m_params.emplace_back( new PARAM<int>( "spacemouse.pan_speed",
-            &m_SpaceMouse.pan_speed, 5, 1, 10 ) );
+            &m_SpaceMouse.pan_speed, 5, 1, 30 ) );
 
     m_params.emplace_back( new PARAM<bool>( "spacemouse.reverse_rotate",
             &m_SpaceMouse.reverse_rotate, false ) );
