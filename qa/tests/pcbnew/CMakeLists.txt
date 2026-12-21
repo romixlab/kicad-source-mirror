@@ -91,6 +91,7 @@ set( QA_PCBNEW_SRCS
     test_prettifier.cpp
     test_pcb_render_settings.cpp
     test_libeval_compiler.cpp
+    test_ratsnest_selection_events.cpp
     test_ratsnest_selection_highlight.cpp
     test_reference_image_load.cpp
     test_gencad_export.cpp

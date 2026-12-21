@@ -103,6 +103,15 @@ public:
         return !m_currentlyHighlighted.empty();
     }
 
+protected:
+    /**
+     * Pass the nets of the current selection to the canvas ratsnest, see
+     * RATSNEST_VIEW_ITEM::SetSelectedNets().
+     *
+     * Virtual so tests can run the selection event handlers without an edit frame.
+     */
+    virtual void setRatsnestSelectedNets( std::set<int> aNetCodes );
+
 private:
     ///< Recalculate dynamic ratsnest for the current selection.
     void calculateSelectionRatsnest( const VECTOR2I& aDelta );

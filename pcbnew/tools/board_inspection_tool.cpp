@@ -2413,11 +2413,16 @@ int BOARD_INSPECTION_TOOL::HideLocalRatsnest( const TOOL_EVENT& aEvent )
 int BOARD_INSPECTION_TOOL::UpdateSelectionRatsnest( const TOOL_EVENT& aEvent )
 {
     const SELECTION& selection = m_toolMgr->GetTool<PCB_SELECTION_TOOL>()->GetSelection();
-    std::set<int>    nets = RATSNEST_VIEW_ITEM::SelectionNetCodes( selection );
 
-    m_frame->GetCanvas()->SetRatsnestSelectedNets( std::move( nets ) );
+    setRatsnestSelectedNets( RATSNEST_VIEW_ITEM::SelectionNetCodes( selection ) );
 
     return 0;
+}
+
+
+void BOARD_INSPECTION_TOOL::setRatsnestSelectedNets( std::set<int> aNetCodes )
+{
+    m_frame->GetCanvas()->SetRatsnestSelectedNets( std::move( aNetCodes ) );
 }
 
 
@@ -2547,6 +2552,8 @@ void BOARD_INSPECTION_TOOL::setTransitions()
     Go( &BOARD_INSPECTION_TOOL::HideLocalRatsnest,   PCB_ACTIONS::hideLocalRatsnest.MakeEvent() );
     Go( &BOARD_INSPECTION_TOOL::UpdateLocalRatsnest, PCB_ACTIONS::updateLocalRatsnest.MakeEvent() );
 
+    // A single click selects with PointSelectedEvent, not SelectedEvent.
+    Go( &BOARD_INSPECTION_TOOL::UpdateSelectionRatsnest, EVENTS::PointSelectedEvent );
     Go( &BOARD_INSPECTION_TOOL::UpdateSelectionRatsnest, EVENTS::SelectedEvent );
     Go( &BOARD_INSPECTION_TOOL::UpdateSelectionRatsnest, EVENTS::UnselectedEvent );
     Go( &BOARD_INSPECTION_TOOL::UpdateSelectionRatsnest, EVENTS::ClearedEvent );
