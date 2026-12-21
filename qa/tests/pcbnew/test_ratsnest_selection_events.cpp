@@ -166,4 +166,36 @@ BOOST_AUTO_TEST_CASE( ClearedEventDropsHighlight )
 }
 
 
+BOOST_AUTO_TEST_CASE( ReplacedSelectionSendsTheEventItsResultNeeds )
+{
+    BOOST_CHECK( PCB_SELECTION_TOOL::ReplacedSelectionEvent( false, true )
+                 == &EVENTS::SelectedEvent );
+    BOOST_CHECK( PCB_SELECTION_TOOL::ReplacedSelectionEvent( true, true )
+                 == &EVENTS::SelectedEvent );
+    BOOST_CHECK( PCB_SELECTION_TOOL::ReplacedSelectionEvent( true, false )
+                 == &EVENTS::ClearedEvent );
+    BOOST_CHECK( PCB_SELECTION_TOOL::ReplacedSelectionEvent( false, false ) == nullptr );
+}
+
+
+BOOST_AUTO_TEST_CASE( CrossProbeToNothingDropsHighlight )
+{
+    clickSelect( u1 );
+    BOOST_REQUIRE( ratsnest.GetSelectedNets() == std::set<int>( { 1, 2 } ) );
+
+    // A cross-probe whose items are not on the board, as PCB_SELECTION_TOOL::doSyncSelection()
+    // runs it.  That needs an edit frame, so its steps are taken here.
+    const bool hadItems = !selTool->GetSelection().Empty();
+    selTool->ClearSelection( true );
+
+    const TOOL_EVENT* event =
+            PCB_SELECTION_TOOL::ReplacedSelectionEvent( hadItems,
+                                                        !selTool->GetSelection().Empty() );
+    BOOST_REQUIRE( event );
+    mgr.ProcessEvent( *event );
+
+    BOOST_CHECK( ratsnest.GetSelectedNets().empty() );
+}
+
+
 BOOST_AUTO_TEST_SUITE_END()

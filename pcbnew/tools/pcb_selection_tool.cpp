@@ -2907,6 +2907,8 @@ void PCB_SELECTION_TOOL::doSyncSelection( const std::vector<BOARD_ITEM*>& aItems
             return;
     }
 
+    const bool hadItems = !m_selection.Empty();
+
     ClearSelection( true /*quiet mode*/ );
 
     // Perform individual selection of each item before processing the event.
@@ -2933,13 +2935,28 @@ void PCB_SELECTION_TOOL::doSyncSelection( const std::vector<BOARD_ITEM*>& aItems
 
     m_frame->GetCanvas()->ForceRefresh();
 
-    if( m_selection.Size() > 0 )
-        m_toolMgr->ProcessEvent( EVENTS::SelectedEvent );
+    if( const TOOL_EVENT* event = ReplacedSelectionEvent( hadItems, !m_selection.Empty() ) )
+        m_toolMgr->ProcessEvent( *event );
+}
+
+
+const TOOL_EVENT* PCB_SELECTION_TOOL::ReplacedSelectionEvent( bool aHadItems, bool aHasItems )
+{
+    if( aHasItems )
+        return &EVENTS::SelectedEvent;
+
+    // Listeners still show the old selection until they hear it is gone
+    if( aHadItems )
+        return &EVENTS::ClearedEvent;
+
+    return nullptr;
 }
 
 
 int PCB_SELECTION_TOOL::selectSheetContents( const TOOL_EVENT& aEvent )
 {
+    const bool hadItems = !m_selection.Empty();
+
     ClearSelection( true /*quiet mode*/ );
     wxString sheetPath = *aEvent.Parameter<wxString*>();
 
@@ -2947,8 +2964,8 @@ int PCB_SELECTION_TOOL::selectSheetContents( const TOOL_EVENT& aEvent )
 
     zoomFitSelection();
 
-    if( m_selection.Size() > 0 )
-        m_toolMgr->ProcessEvent( EVENTS::SelectedEvent );
+    if( const TOOL_EVENT* event = ReplacedSelectionEvent( hadItems, !m_selection.Empty() ) )
+        m_toolMgr->ProcessEvent( *event );
 
     return 0;
 }

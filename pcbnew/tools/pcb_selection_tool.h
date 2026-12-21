@@ -218,6 +218,15 @@ public:
     ///< Zoom the screen to center and fit the current selection.
     void zoomFitSelection();
 
+    /**
+     * Return the event to send after the selection was cleared quietly and filled again, or
+     * nullptr if none is due.
+     *
+     * @param aHadItems is true if the selection held items before it was cleared.
+     * @param aHasItems is true if it holds items now.
+     */
+    static const TOOL_EVENT* ReplacedSelectionEvent( bool aHadItems, bool aHasItems );
+
     ///< Zoom the screen to fit the bounding box for cross probing/selection sync.
     void ZoomFitCrossProbeBBox( const BOX2I& bbox );
 
