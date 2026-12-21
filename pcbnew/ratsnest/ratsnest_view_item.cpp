@@ -164,6 +164,27 @@ std::set<int> RATSNEST_VIEW_ITEM::HighlightedNets( const std::set<int>& aHighlig
 }
 
 
+RATSNEST_VIEW_ITEM::LINE_STYLE
+RATSNEST_VIEW_ITEM::StaticLineStyle( const KIGFX::COLOR4D& aNetColor,
+                                     const HIGHLIGHT_STYLE& aHighlight, bool aHighlighted,
+                                     bool aHighlightActive, bool aMoving )
+{
+    // The dynamic ratsnest of moving items stands out against the static one
+    constexpr double movingDimFactor = 0.5;
+
+    if( aHighlighted )
+        return { aHighlight.color, aHighlight.widthFactor };
+
+    if( aHighlightActive )
+        return { aNetColor.WithAlpha( aNetColor.a * aHighlight.dimFactor ), 1.0 };
+
+    if( aMoving )
+        return { aNetColor.WithAlpha( aNetColor.a * movingDimFactor ), 1.0 };
+
+    return { aNetColor, 1.0 };
+}
+
+
 const BOX2I RATSNEST_VIEW_ITEM::ViewBBox() const
 {
     // Make it always visible
@@ -190,7 +211,8 @@ void RATSNEST_VIEW_ITEM::ViewDraw( int aLayer, KIGFX::VIEW* aView ) const
     KIGFX::GAL* gal = aView->GetGAL();
     gal->SetIsStroke( true );
     gal->SetIsFill( false );
-    gal->SetLineWidth( cfg->m_Display.m_RatsnestThickness / gal->GetWorldScale() );
+    const double lineWidth = cfg->m_Display.m_RatsnestThickness / gal->GetWorldScale();
+    gal->SetLineWidth( lineWidth );
 
     const bool           moving = !m_data->GetLocalRatsnest().empty();
     const bool           highlightSelected = cfg->m_Display.m_HighlightSelectedRatsnest;
@@ -202,7 +224,10 @@ void RATSNEST_VIEW_ITEM::ViewDraw( int aLayer, KIGFX::VIEW* aView ) const
     COLOR4D    defaultColor = rs->GetColor( nullptr, LAYER_RATSNEST );
     COLOR4D    color = defaultColor;
     const bool colorByNet = rs->GetNetColorMode() != NET_COLOR_MODE::OFF;
-    const bool dimStatic = moving || !highlightedNets.empty();
+
+    const HIGHLIGHT_STYLE highlightStyle = { rs->GetColor( nullptr, LAYER_RATSNEST_HIGHLIGHT ),
+                                             cfg->m_Display.m_RatsnestHighlightThicknessFactor,
+                                             cfg->m_Display.m_RatsnestHighlightDimFactor };
 
     std::map<int, KIGFX::COLOR4D>& netColors = rs->GetNetColorMap();
 
@@ -329,14 +354,13 @@ void RATSNEST_VIEW_ITEM::ViewDraw( int aLayer, KIGFX::VIEW* aView ) const
         if( color == COLOR4D::UNSPECIFIED )
             color = defaultColor;
 
-        if( dimStatic )
-            color = adjustColor( color, 0.0, color.a / 2 );
-
         // Draw the "static" ratsnest
-        if( highlightedNets.count( i ) )
-            gal->SetStrokeColor( adjustColor( color, 0.8, color.a + 0.4 ) );
-        else
-            gal->SetStrokeColor( color );  // using the default ratsnest color for not highlighted
+        const LINE_STYLE style = StaticLineStyle( color, highlightStyle,
+                                                  highlightedNets.count( i ) > 0,
+                                                  !highlightedNets.empty(), moving );
+
+        gal->SetStrokeColor( style.color );
+        gal->SetLineWidth( lineWidth * style.widthFactor );
 
         // Every line of a net is stroked in one colour on one layer, so their order is not
         // observable and the sort in GetEdges() would be paid on every frame

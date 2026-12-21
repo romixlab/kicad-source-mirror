@@ -212,6 +212,13 @@ public:
         /// Brighten the ratsnest of the nets of selected footprints and pads, and dim the rest.
         bool                 m_HighlightSelectedRatsnest;
 
+        /// Thickness of highlighted ratsnest lines, as a multiple of #m_RatsnestThickness.
+        double               m_RatsnestHighlightThicknessFactor;
+
+        /// Alpha of the other static ratsnest lines while a highlight is active, as a fraction
+        /// of their own alpha.
+        double               m_RatsnestHighlightDimFactor;
+
         PCB_DISPLAY_ORIGIN   m_DisplayOrigin;
         bool                 m_DisplayInvertXAxis;
         bool                 m_DisplayInvertYAxis;

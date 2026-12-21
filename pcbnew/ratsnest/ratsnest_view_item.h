@@ -35,6 +35,7 @@
 #include <set>
 #include <utility>
 #include <eda_item.h>
+#include <gal/color4d.h>
 #include <math/box2.h>
 #include <math/vector2d.h>
 #include <project/net_settings.h>
@@ -101,6 +102,39 @@ public:
     static std::set<int> HighlightedNets( const std::set<int>& aHighlighted,
                                           const std::set<int>& aSelected,
                                           bool aHighlightSelected, bool aMoving );
+
+    /// How the highlighted ratsnest is drawn, from the colour theme and the display options.
+    struct HIGHLIGHT_STYLE
+    {
+        KIGFX::COLOR4D color;        ///< Colour of highlighted lines.
+        double         widthFactor;  ///< Thickness of highlighted lines, as a multiple.
+        double         dimFactor;    ///< Alpha of the other lines while a highlight is active,
+                                     ///< as a fraction of their own.
+    };
+
+    /// How the lines of one net's static ratsnest are stroked.
+    struct LINE_STYLE
+    {
+        KIGFX::COLOR4D color;
+        double         widthFactor;  ///< Thickness, as a multiple of the ratsnest thickness.
+    };
+
+    /**
+     * Return how the static ratsnest of a net is stroked.
+     *
+     * A highlighted net takes the highlight colour, which overrides its own colour, and the
+     * highlight width.  While a highlight is active the other nets are dimmed by the highlight
+     * dim factor; while items move and no highlight is active they are dimmed to half their alpha.
+     *
+     * @param aNetColor is the net's colour: its net or net class colour, or the ratsnest colour.
+     * @param aHighlight is how the highlighted ratsnest is drawn.
+     * @param aHighlighted is true if this net is highlighted.
+     * @param aHighlightActive is true if any net is highlighted.
+     * @param aMoving is true while items move and draw their own dynamic ratsnest.
+     */
+    static LINE_STYLE StaticLineStyle( const KIGFX::COLOR4D& aNetColor,
+                                       const HIGHLIGHT_STYLE& aHighlight, bool aHighlighted,
+                                       bool aHighlightActive, bool aMoving );
 
     /**
      * Set the nets whose ratsnest is brightened, with the rest dimmed, as for a net highlight.

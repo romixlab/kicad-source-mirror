@@ -169,4 +169,58 @@ BOOST_AUTO_TEST_CASE( MovingKeepsNetHighlightOnly )
 }
 
 
+namespace
+{
+
+const KIGFX::COLOR4D NET_COLOR( 0.0, 0.5, 1.0, 0.4 );
+
+const RATSNEST_VIEW_ITEM::HIGHLIGHT_STYLE HIGHLIGHT = { KIGFX::COLOR4D( 1.0, 0.8, 0.0, 1.0 ),
+                                                        2.0, 0.25 };
+
+} // namespace
+
+
+BOOST_AUTO_TEST_CASE( HighlightedNetTakesHighlightColourAndWidth )
+{
+    for( bool moving : { false, true } )
+    {
+        RATSNEST_VIEW_ITEM::LINE_STYLE style =
+                RATSNEST_VIEW_ITEM::StaticLineStyle( NET_COLOR, HIGHLIGHT, true, true, moving );
+
+        BOOST_CHECK( style.color == HIGHLIGHT.color );
+        BOOST_CHECK_EQUAL( style.widthFactor, 2.0 );
+    }
+}
+
+
+BOOST_AUTO_TEST_CASE( OtherNetsDimByHighlightDimFactor )
+{
+    RATSNEST_VIEW_ITEM::LINE_STYLE style =
+            RATSNEST_VIEW_ITEM::StaticLineStyle( NET_COLOR, HIGHLIGHT, false, true, false );
+
+    BOOST_CHECK( style.color == NET_COLOR.WithAlpha( 0.1 ) );
+    BOOST_CHECK_EQUAL( style.widthFactor, 1.0 );
+}
+
+
+BOOST_AUTO_TEST_CASE( MovingWithoutHighlightDimsToHalf )
+{
+    RATSNEST_VIEW_ITEM::LINE_STYLE style =
+            RATSNEST_VIEW_ITEM::StaticLineStyle( NET_COLOR, HIGHLIGHT, false, false, true );
+
+    BOOST_CHECK( style.color == NET_COLOR.WithAlpha( 0.2 ) );
+    BOOST_CHECK_EQUAL( style.widthFactor, 1.0 );
+}
+
+
+BOOST_AUTO_TEST_CASE( NoHighlightKeepsNetColour )
+{
+    RATSNEST_VIEW_ITEM::LINE_STYLE style =
+            RATSNEST_VIEW_ITEM::StaticLineStyle( NET_COLOR, HIGHLIGHT, false, false, false );
+
+    BOOST_CHECK( style.color == NET_COLOR );
+    BOOST_CHECK_EQUAL( style.widthFactor, 1.0 );
+}
+
+
 BOOST_AUTO_TEST_SUITE_END()

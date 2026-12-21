@@ -269,6 +269,12 @@ PCBNEW_SETTINGS::PCBNEW_SETTINGS()
     m_params.emplace_back( new PARAM<bool>( "pcb_display.ratsnest_highlight_selected",
             &m_Display.m_HighlightSelectedRatsnest, true ) );
 
+    m_params.emplace_back( new PARAM<double>( "pcb_display.ratsnest_highlight_thickness_factor",
+            &m_Display.m_RatsnestHighlightThicknessFactor, 2.0, 1.0, 10.0 ) );
+
+    m_params.emplace_back( new PARAM<double>( "pcb_display.ratsnest_highlight_dim_factor",
+            &m_Display.m_RatsnestHighlightDimFactor, 0.25, 0.0, 1.0 ) );
+
     m_params.emplace_back( new PARAM<int>( "pcb_display.track_clearance_mode",
             reinterpret_cast<int*>( &m_Display.m_TrackClearance ), SHOW_WITH_VIA_WHILE_ROUTING ) );
 
