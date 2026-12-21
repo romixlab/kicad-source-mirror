@@ -54,12 +54,17 @@ private:
     /// Add the Pack & Move gap row below "Allow free pads".
     void addPackGapRow( UNITS_PROVIDER* aUnitsProvider, wxWindow* aEventSource );
 
+    /// Add the "Highlight ratsnest of selected footprints" check box to the ratsnest group.
+    void addHighlightSelectedRatsnest();
+
 private:
     bool        m_isFootprintEditor;
 
     UNIT_BINDER m_rotationAngle;
 
     std::unique_ptr<UNIT_BINDER> m_packGap;
+
+    wxCheckBox* m_highlightSelectedRatsnest = nullptr;
 };
 
 

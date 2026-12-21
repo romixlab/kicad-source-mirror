@@ -41,6 +41,7 @@ PANEL_EDIT_OPTIONS::PANEL_EDIT_OPTIONS( wxWindow* aParent, UNITS_PROVIDER* aUnit
     m_magneticPads->Show( m_isFootprintEditor );
     m_magneticGraphics->Show( m_isFootprintEditor );
     addPackGapRow( aUnitsProvider, aEventSource );
+    addHighlightSelectedRatsnest();
     m_sizerBoardEdit->Show( !m_isFootprintEditor );
 
     m_rotationAngle.SetUnits( EDA_UNITS::DEGREES );
@@ -95,6 +96,27 @@ void PANEL_EDIT_OPTIONS::addPackGapRow( UNITS_PROVIDER* aUnitsProvider, wxWindow
 }
 
 
+void PANEL_EDIT_OPTIONS::addHighlightSelectedRatsnest()
+{
+    wxWindow* page = m_showSelectedRatsnest->GetParent();
+    wxSizer*  sizer = m_showSelectedRatsnest->GetContainingSizer();
+
+    wxString  label = _( "Highlight ratsnest of selected footprints" );
+
+    m_highlightSelectedRatsnest = new wxCheckBox( page, wxID_ANY, label );
+    m_highlightSelectedRatsnest->SetToolTip( _( "Brighten the ratsnest of the nets of selected "
+                                                "footprints and pads, and dim the rest." ) );
+
+    wxSizerItem* after = sizer->GetItem( m_showSelectedRatsnest );
+    size_t       index = 0;
+
+    while( index < sizer->GetItemCount() && sizer->GetItem( index ) != after )
+        ++index;
+
+    sizer->Insert( index + 1, m_highlightSelectedRatsnest, 0, wxBOTTOM | wxRIGHT | wxLEFT, 5 );
+}
+
+
 static int arcEditModeToComboIndex( ARC_EDIT_MODE aMode )
 {
     switch( aMode )
@@ -145,6 +167,7 @@ void PANEL_EDIT_OPTIONS::loadPCBSettings( PCBNEW_SETTINGS* aCfg )
     /* Set display options */
     m_OptDisplayCurvedRatsnestLines->SetValue( aCfg->m_Display.m_DisplayRatsnestLinesCurved );
     m_showSelectedRatsnest->SetValue( aCfg->m_Display.m_ShowModuleRatsnest );
+    m_highlightSelectedRatsnest->SetValue( aCfg->m_Display.m_HighlightSelectedRatsnest );
     m_ratsnestThickness->SetValue( aCfg->m_Display.m_RatsnestThickness );
 
 #ifdef __WXOSX_MAC__
@@ -209,6 +232,7 @@ bool PANEL_EDIT_OPTIONS::TransferDataFromWindow()
         {
             cfg->m_Display.m_DisplayRatsnestLinesCurved = m_OptDisplayCurvedRatsnestLines->GetValue();
             cfg->m_Display.m_ShowModuleRatsnest = m_showSelectedRatsnest->GetValue();
+            cfg->m_Display.m_HighlightSelectedRatsnest = m_highlightSelectedRatsnest->GetValue();
             cfg->m_Display.m_RatsnestThickness = m_ratsnestThickness->GetValue();
 
             cfg->m_AngleSnapMode = m_cbConstrainHV45Mode->GetValue() ? LEADER_MODE::DEG45

@@ -209,6 +209,9 @@ public:
         bool                 m_DisplayRatsnestLinesCurved;
         double               m_RatsnestThickness;
 
+        /// Brighten the ratsnest of the nets of selected footprints and pads, and dim the rest.
+        bool                 m_HighlightSelectedRatsnest;
+
         PCB_DISPLAY_ORIGIN   m_DisplayOrigin;
         bool                 m_DisplayInvertXAxis;
         bool                 m_DisplayInvertYAxis;

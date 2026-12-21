@@ -32,6 +32,8 @@
 #define RATSNEST_VIEW_ITEM_H
 
 #include <memory>
+#include <set>
+#include <utility>
 #include <eda_item.h>
 #include <math/box2.h>
 #include <math/vector2d.h>
@@ -39,6 +41,7 @@
 
 class GAL;
 class CONNECTIVITY_DATA;
+class SELECTION;
 
 
 class RATSNEST_VIEW_ITEM : public EDA_ITEM
@@ -77,6 +80,38 @@ public:
      */
     static VECTOR2D CurveControlPoint( const VECTOR2D& aSource, const VECTOR2D& aTarget );
 
+    /**
+     * Return the codes of the nets whose ratsnest a selection highlights.
+     *
+     * These are the nets of the selected pads and of the pads of the selected footprints,
+     * including footprints and pads inside selected groups.  Other items and the unconnected
+     * net (code 0) do not count.
+     */
+    static std::set<int> SelectionNetCodes( const SELECTION& aSelection );
+
+    /**
+     * Return the nets whose static ratsnest is brightened, with the rest dimmed.
+     *
+     * @param aHighlighted are the nets of the net highlight.
+     * @param aSelected are the nets of the selection, see SelectionNetCodes().
+     * @param aHighlightSelected is the "Highlight ratsnest of selected footprints" option.
+     * @param aMoving is true while items move and draw their own dynamic ratsnest, which is then
+     *                the one to stand out, so the selection adds no nets.
+     */
+    static std::set<int> HighlightedNets( const std::set<int>& aHighlighted,
+                                          const std::set<int>& aSelected,
+                                          bool aHighlightSelected, bool aMoving );
+
+    /**
+     * Set the nets whose ratsnest is brightened, with the rest dimmed, as for a net highlight.
+     *
+     * They are drawn so only while the "Highlight ratsnest of selected footprints" display
+     * option is on and no items are being moved.
+     */
+    void SetSelectedNets( std::set<int> aNetCodes ) { m_selectedNets = std::move( aNetCodes ); }
+
+    const std::set<int>& GetSelectedNets() const { return m_selectedNets; }
+
     bool HitTest( const VECTOR2I& aPoint, int aAccuracy = 0 ) const override
     {
         return false;   // Not selectable
@@ -94,6 +129,7 @@ public:
 
 protected:
     std::shared_ptr<CONNECTIVITY_DATA> m_data;      ///< Object containing ratsnest data.
+    std::set<int>                      m_selectedNets; ///< Nets of the selected footprints.
 };
 
 

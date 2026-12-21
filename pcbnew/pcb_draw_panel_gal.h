@@ -27,6 +27,8 @@
 #ifndef PCB_DRAW_PANEL_GAL_H_
 #define PCB_DRAW_PANEL_GAL_H_
 
+#include <set>
+
 #include <class_draw_panel_gal.h>
 #include <layer_ids.h>
 #include <pcb_view.h>
@@ -102,6 +104,12 @@ public:
 
     ///< Force refresh of the ratsnest visual representation.
     void RedrawRatsnest();
+
+    /**
+     * Set the nets whose ratsnest is highlighted for the current selection, and redraw the
+     * ratsnest if they changed.
+     */
+    void SetRatsnestSelectedNets( std::set<int> aNetCodes );
 
     ///< @copydoc EDA_DRAW_PANEL_GAL::GetDefaultViewBBox()
     BOX2I GetDefaultViewBBox() const override;

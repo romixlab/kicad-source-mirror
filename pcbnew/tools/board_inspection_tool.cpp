@@ -33,6 +33,7 @@
 #include <tools/edit_tool.h>
 #include <tools/drc_tool.h>
 #include <pcb_painter.h>
+#include <ratsnest/ratsnest_view_item.h>
 #include <connectivity/connectivity_data.h>
 #include <drc/drc_engine.h>
 #include <dialogs/dialog_board_statistics.h>
@@ -2409,6 +2410,17 @@ int BOARD_INSPECTION_TOOL::HideLocalRatsnest( const TOOL_EVENT& aEvent )
 }
 
 
+int BOARD_INSPECTION_TOOL::UpdateSelectionRatsnest( const TOOL_EVENT& aEvent )
+{
+    const SELECTION& selection = m_toolMgr->GetTool<PCB_SELECTION_TOOL>()->GetSelection();
+    std::set<int>    nets = RATSNEST_VIEW_ITEM::SelectionNetCodes( selection );
+
+    m_frame->GetCanvas()->SetRatsnestSelectedNets( std::move( nets ) );
+
+    return 0;
+}
+
+
 void BOARD_INSPECTION_TOOL::calculateSelectionRatsnest( const VECTOR2I& aDelta )
 {
     PCB_SELECTION_TOOL* selectionTool = m_toolMgr->GetTool<PCB_SELECTION_TOOL>();
@@ -2534,6 +2546,11 @@ void BOARD_INSPECTION_TOOL::setTransitions()
     Go( &BOARD_INSPECTION_TOOL::LocalRatsnestTool,   PCB_ACTIONS::localRatsnestTool.MakeEvent() );
     Go( &BOARD_INSPECTION_TOOL::HideLocalRatsnest,   PCB_ACTIONS::hideLocalRatsnest.MakeEvent() );
     Go( &BOARD_INSPECTION_TOOL::UpdateLocalRatsnest, PCB_ACTIONS::updateLocalRatsnest.MakeEvent() );
+
+    Go( &BOARD_INSPECTION_TOOL::UpdateSelectionRatsnest, EVENTS::SelectedEvent );
+    Go( &BOARD_INSPECTION_TOOL::UpdateSelectionRatsnest, EVENTS::UnselectedEvent );
+    Go( &BOARD_INSPECTION_TOOL::UpdateSelectionRatsnest, EVENTS::ClearedEvent );
+    Go( &BOARD_INSPECTION_TOOL::UpdateSelectionRatsnest, EVENTS::SelectedItemsModified );
 
     Go( &BOARD_INSPECTION_TOOL::ShowBoardStatistics, PCB_ACTIONS::boardStatistics.MakeEvent() );
     Go( &BOARD_INSPECTION_TOOL::InspectClearance,    PCB_ACTIONS::inspectClearance.MakeEvent() );

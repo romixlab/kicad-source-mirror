@@ -31,6 +31,9 @@
 #include <ratsnest/ratsnest_view_item.h>
 
 #include <kiface_base.h>
+#include <footprint.h>
+#include <pad.h>
+#include <tool/selection.h>
 #include <gal/graphics_abstraction_layer.h>
 #include <pcbnew_settings.h>
 #include <pcb_painter.h>
@@ -39,6 +42,7 @@
 #include <pcb_base_frame.h>
 #include <view/view.h>
 
+#include <functional>
 #include <memory>
 #include <utility>
 
@@ -102,6 +106,64 @@ bool RATSNEST_VIEW_ITEM::LineInViewport( const VECTOR2I& aSource, const VECTOR2I
 }
 
 
+std::set<int> RATSNEST_VIEW_ITEM::SelectionNetCodes( const SELECTION& aSelection )
+{
+    std::set<int> nets;
+
+    std::function<void( const BOARD_ITEM* )> addNets =
+            [&]( const BOARD_ITEM* aItem )
+            {
+                switch( aItem->Type() )
+                {
+                case PCB_PAD_T:
+                    if( int net = static_cast<const PAD*>( aItem )->GetNetCode(); net > 0 )
+                        nets.insert( net );
+
+                    break;
+
+                case PCB_FOOTPRINT_T:
+                    for( const PAD* pad : static_cast<const FOOTPRINT*>( aItem )->Pads() )
+                        addNets( pad );
+
+                    break;
+
+                case PCB_GROUP_T:
+                    aItem->RunOnChildren(
+                            [&]( BOARD_ITEM* aChild )
+                            {
+                                addNets( aChild );
+                            },
+                            RECURSE_MODE::NO_RECURSE );
+                    break;
+
+                default:
+                    break;
+                }
+            };
+
+    for( const EDA_ITEM* item : aSelection )
+    {
+        if( item->IsBOARD_ITEM() )
+            addNets( static_cast<const BOARD_ITEM*>( item ) );
+    }
+
+    return nets;
+}
+
+
+std::set<int> RATSNEST_VIEW_ITEM::HighlightedNets( const std::set<int>& aHighlighted,
+                                                  const std::set<int>& aSelected,
+                                                  bool aHighlightSelected, bool aMoving )
+{
+    std::set<int> nets = aHighlighted;
+
+    if( aHighlightSelected && !aMoving )
+        nets.insert( aSelected.begin(), aSelected.end() );
+
+    return nets;
+}
+
+
 const BOX2I RATSNEST_VIEW_ITEM::ViewBBox() const
 {
     // Make it always visible
@@ -130,13 +192,17 @@ void RATSNEST_VIEW_ITEM::ViewDraw( int aLayer, KIGFX::VIEW* aView ) const
     gal->SetIsFill( false );
     gal->SetLineWidth( cfg->m_Display.m_RatsnestThickness / gal->GetWorldScale() );
 
-    std::set<int>        highlightedNets = rs->GetHighlightNetCodes();
-    const std::set<int>& hiddenNets      = rs->GetHiddenNets();
+    const bool           moving = !m_data->GetLocalRatsnest().empty();
+    const bool           highlightSelected = cfg->m_Display.m_HighlightSelectedRatsnest;
+    const std::set<int>  highlightedNets = HighlightedNets( rs->GetHighlightNetCodes(),
+                                                            m_selectedNets, highlightSelected,
+                                                            moving );
+    const std::set<int>& hiddenNets = rs->GetHiddenNets();
 
     COLOR4D    defaultColor = rs->GetColor( nullptr, LAYER_RATSNEST );
     COLOR4D    color = defaultColor;
     const bool colorByNet = rs->GetNetColorMode() != NET_COLOR_MODE::OFF;
-    const bool dimStatic = m_data->GetLocalRatsnest().size() > 0 || highlightedNets.size() > 0;
+    const bool dimStatic = moving || !highlightedNets.empty();
 
     std::map<int, KIGFX::COLOR4D>& netColors = rs->GetNetColorMap();
 

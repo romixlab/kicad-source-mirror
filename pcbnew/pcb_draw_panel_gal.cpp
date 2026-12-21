@@ -819,6 +819,16 @@ void PCB_DRAW_PANEL_GAL::RedrawRatsnest()
 }
 
 
+void PCB_DRAW_PANEL_GAL::SetRatsnestSelectedNets( std::set<int> aNetCodes )
+{
+    if( !m_ratsnest || m_ratsnest->GetSelectedNets() == aNetCodes )
+        return;
+
+    m_ratsnest->SetSelectedNets( std::move( aNetCodes ) );
+    RedrawRatsnest();
+}
+
+
 BOX2I PCB_DRAW_PANEL_GAL::GetDefaultViewBBox() const
 {
     if( m_drawingSheet && m_view->IsLayerVisible( LAYER_DRAWINGSHEET ) )
