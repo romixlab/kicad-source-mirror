@@ -1,14 +1,22 @@
 # better_erc as a static library with its cxx bridge, for eeschema's ERC (KICAD_BERC).
 #
 # better_erc comes from BERC_SOURCE_DIR when set (a local checkout), else by FetchContent
-# at BERC_GIT_TAG.  Corrosion comes from the system when installed, else by FetchContent.
+# at BERC_GIT_TAG_OVERRIDE when set, else at the pinned BERC_GIT_TAG below.  The pin is a
+# plain variable, not a cache entry, so a new pin reaches build directories configured
+# before it.  Corrosion comes from the system when installed, else by FetchContent.
 # Defines the target berc_cxx: the generated bridge, linked to the Rust static library.
 
 include( FetchContent )
 
 set( BERC_SOURCE_DIR "" CACHE PATH "A local better_erc checkout; empty: fetch BERC_GIT_TAG" )
 set( BERC_GIT_REPOSITORY "https://github.com/romixlab/better_erc.git" CACHE STRING "better_erc repository" )
-set( BERC_GIT_TAG "db0f679d16852733070e22605d476c51b0d60cc4" CACHE STRING "better_erc commit to build" )
+set( BERC_GIT_TAG_OVERRIDE "" CACHE STRING "A better_erc commit to build instead of the pin; empty: the pin" )
+# Build directories configured before the pin was a plain variable cache an old one: drop it.
+unset( BERC_GIT_TAG CACHE )
+set( BERC_GIT_TAG "db0f679d16852733070e22605d476c51b0d60cc4" )
+if( BERC_GIT_TAG_OVERRIDE )
+    set( BERC_GIT_TAG "${BERC_GIT_TAG_OVERRIDE}" )
+endif()
 
 find_package( Corrosion 0.5 QUIET )
 
