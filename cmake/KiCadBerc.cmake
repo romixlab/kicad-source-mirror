@@ -13,7 +13,7 @@ set( BERC_GIT_REPOSITORY "https://github.com/romixlab/better_erc.git" CACHE STRI
 set( BERC_GIT_TAG_OVERRIDE "" CACHE STRING "A better_erc commit to build instead of the pin; empty: the pin" )
 # Build directories configured before the pin was a plain variable cache an old one: drop it.
 unset( BERC_GIT_TAG CACHE )
-set( BERC_GIT_TAG "db0f679d16852733070e22605d476c51b0d60cc4" )
+set( BERC_GIT_TAG "656fc8392e98044f500a61598a8beb3b804b64d1" )
 if( BERC_GIT_TAG_OVERRIDE )
     set( BERC_GIT_TAG "${BERC_GIT_TAG_OVERRIDE}" )
 endif()
