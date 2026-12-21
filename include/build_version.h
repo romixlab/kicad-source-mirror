@@ -92,6 +92,13 @@ KICOMMON_API wxString GetBuildDate();
 KICOMMON_API wxString GetCommitHash();
 
 /**
+ * Get the version of the better_erc checks built in.
+ *
+ * @return the version, such as "0.9.0"; empty in a build without better_erc
+ */
+KICOMMON_API wxString GetBercVersion();
+
+/**
  * Get the build version numbers as a tuple
  *
  * @return A tuple with three ints for major/minor/patch revisions

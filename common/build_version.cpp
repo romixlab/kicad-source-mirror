@@ -136,6 +136,16 @@ wxString GetCommitHash()
 }
 
 
+wxString GetBercVersion()
+{
+#ifdef KICAD_BERC
+    return wxT( KICAD_BERC_VERSION );
+#else
+    return wxEmptyString;
+#endif
+}
+
+
 wxString GetMajorMinorPatchVersion()
 {
     wxString msg = wxString::Format( wxT( "%s" ), wxT( KICAD_MAJOR_MINOR_PATCH_VERSION ) );

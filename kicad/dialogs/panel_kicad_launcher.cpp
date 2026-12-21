@@ -22,10 +22,12 @@
 #include <kicad_manager_frame.h>
 #include <kiplatform/policy.h>
 #include <policy_keys.h>
+#include <build_version.h>
 #include <tool/tool_manager.h>
 #include <tools/kicad_manager_actions.h>
 #include <tools/kicad_manager_control.h>
 #include <widgets/bitmap_button.h>
+#include <widgets/ui_common.h>
 #include <widgets/vhrd_wordmark.h>
 #include <wx/stattext.h>
 #include <wx/statbmp.h>
@@ -36,9 +38,18 @@
 PANEL_KICAD_LAUNCHER::PANEL_KICAD_LAUNCHER( wxWindow* aParent ) :
         PANEL_KICAD_LAUNCHER_BASE( aParent ),
         m_frame( static_cast<KICAD_MANAGER_FRAME*>( aParent->GetParent() ) ),
-        m_wordmark( new wxStaticBitmap( m_scrolledWindow, wxID_ANY, wxBitmapBundle() ) )
+        m_wordmark( new wxStaticBitmap( m_scrolledWindow, wxID_ANY, wxBitmapBundle() ) ),
+        m_bercVersion( nullptr )
 {
     m_scrolledWindow->GetSizer()->Insert( 0, m_wordmark, 0, wxALIGN_RIGHT | wxTOP | wxRIGHT, 8 );
+
+    if( wxString berc = GetBercVersion(); !berc.IsEmpty() )
+    {
+        m_bercVersion = new wxStaticText( m_scrolledWindow, wxID_ANY, wxS( "better_erc " ) + berc );
+        m_bercVersion->SetFont( KIUI::GetInfoFont( this ) );
+        m_scrolledWindow->GetSizer()->Insert( 1, m_bercVersion, 0, wxALIGN_RIGHT | wxRIGHT, 8 );
+    }
+
     updateWordmark();
 
     CreateLaunchers();

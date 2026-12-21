@@ -43,6 +43,7 @@ private:
 
     KICAD_MANAGER_FRAME* m_frame;
     wxStaticBitmap*      m_wordmark;
+    wxStaticText*        m_bercVersion;   ///< The better_erc version, beneath the wordmark
 };
 
 
