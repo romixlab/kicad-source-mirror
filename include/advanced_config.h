@@ -1012,6 +1012,17 @@ public:
      */
     bool m_EagleImportFieldsCanAutoplace;
 
+    /**
+     * The face of the status bars' font, best a fixed width one.
+     *
+     * Where it is not installed the system's fixed width face is used.
+     *
+     * Setting name: "StatusBarFont"
+     * Valid values: a font face name
+     * Default value: "IBM Plex Mono"
+     */
+    wxString m_StatusBarFont;
+
     wxString m_traceMasks; ///< Trace masks for wxLogTrace, loaded from the config file.
     ///@}
 

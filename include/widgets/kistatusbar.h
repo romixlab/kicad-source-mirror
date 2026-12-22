@@ -26,6 +26,7 @@
 #define KISTATUSBAR_H
 
 #include <kicommon.h>
+#include <map>
 #include <optional>
 #include <mutex>
 #include <vector>
@@ -68,6 +69,24 @@ public:
         WARNING_ICON      = 0x04,
         CUSTOM_FIELD      = 0x08,     ///< A field for a control of the frame's own
     };
+
+    /// What a readout field shows before its text.
+    enum class ICON
+    {
+        NONE,
+        ZOOM,
+        CURSOR,
+        DELTA,
+        GRID,
+        UNITS
+    };
+
+    /// Whether the bar draws its fields' icons (Windows draws its own status bars, without them).
+#ifdef __WXMSW__
+    static constexpr bool DRAWS_ICONS = false;
+#else
+    static constexpr bool DRAWS_ICONS = true;
+#endif
 
     static constexpr auto DEFAULT_STYLE =
             static_cast<STYLE_FLAGS>( NOTIFICATION_ICON | CANCEL_BUTTON );
@@ -133,12 +152,37 @@ public:
 
     virtual void SetStatusWidths( int aSize, const int* aWidths ) override;
 
+    virtual bool SetFont( const wxFont& aFont ) override;
+
+    /**
+     * Make a field a readout: as wide as \a aSample, or as its text where that is longer, with
+     * \a aIcon before the text.  An empty text with an empty sample takes no room.
+     */
+    void SetReadout( int aField, ICON aIcon, const wxString& aSample );
+
+    /**
+     * Set the fields to give up, first to last, while the bar is too narrow for all of them.  The
+     * controls at the right are never cut off for a readout.
+     */
+    void SetCollapseOrder( const std::vector<int>& aFields );
+
+    /**
+     * Return \a aWidths (negative: a share of what is left over) with the fields of \a aOrder set to
+     * 0, first to last, until the fixed widths fit into \a aAvailable.
+     */
+    static std::vector<int> CollapseWidths( std::vector<int> aWidths, const std::vector<int>& aOrder,
+                                            int aAvailable );
+
     /**
      * Show a control (a child of the status bar) in the field kept for it, left of the
      * background job and message icons.  The bar must have been made with CUSTOM_FIELD.
      * The field is as wide as the control's best size; call again after that changes.
      */
     void SetCustomControl( wxWindow* aControl );
+
+protected:
+    /// Called after a field's text has changed.
+    void DoUpdateStatusText( int aField ) override;
 
 private:
     void onSize( wxSizeEvent& aEvent );
@@ -149,6 +193,14 @@ private:
     void updateAuxFieldWidths();
     void updateBackgroundText();
     void layoutControls();
+
+    int  readoutWidth( int aField );
+    void fitReadouts();         ///< Give the readouts the widths of their texts
+    void applyFieldWidths();    ///< Show the fields that fit
+
+#ifndef __WXMSW__
+    void DrawFieldText( wxDC& aDC, const wxRect& aRect, int aField, int aTextHeight ) override;
+#endif
 
     enum class FIELD
     {
@@ -175,7 +227,17 @@ private:
     STYLE_FLAGS    m_styleFlags;
     wxString       m_savedStatusText;       ///< Saved text from adjacent field during background jobs
     wxString       m_backgroundRawText;     ///< Unellipsized background status text
-    std::vector<int> m_fieldWidths;
+    std::vector<int> m_fieldWidths;         ///< The widths asked for
+    std::vector<int> m_shownWidths;         ///< The widths set: 0 for the fields given up
+    std::vector<int> m_collapseOrder;
+
+    struct READOUT
+    {
+        ICON     icon;
+        wxString sample;
+    };
+
+    std::map<int, READOUT> m_readouts;      ///< By field
 };
 
 #endif

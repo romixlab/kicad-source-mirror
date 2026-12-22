@@ -33,7 +33,7 @@ class ERC_STATUS_CHIP;
 
 
 /**
- * The ERC counters in the schematic editor's status bar: a coloured dot and a count for each of
+ * The ERC counters in the schematic editor's status bar: a coloured sign and a count for each of
  * better_erc's errors, warnings, suggestions, info and style, in the colours of their markers, then
  * one counter for KiCad's own checks; "Run ERC" in their place until ERC has run.  Clicking a counter
  * goes to the next marker of its kind, across sheets, and back to the first after the last;

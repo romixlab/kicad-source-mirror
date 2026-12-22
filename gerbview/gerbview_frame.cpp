@@ -984,7 +984,7 @@ void GERBVIEW_FRAME::UpdateStatusBar()
         double    ro = hypot( v.x, v.y );
 
         line.Printf( wxT( "r %s  theta %s" ),
-                     MessageTextFromValue( ro, false ),
+                     statusBarValue( ro, false ),
                      MessageTextFromValue( theta, false ) );
 
         SetStatusText( line, 3 );
@@ -992,8 +992,8 @@ void GERBVIEW_FRAME::UpdateStatusBar()
 
     // Display absolute coordinates:
     line.Printf( wxT( "X %s  Y %s" ),
-                 MessageTextFromValue( cursorPos.x, false ),
-                 MessageTextFromValue( cursorPos.y, false ) );
+                 statusBarValue( cursorPos.x ),
+                 statusBarValue( cursorPos.y ) );
     SetStatusText( line, 2 );
 
     if( !GetShowPolarCoords() )
@@ -1003,9 +1003,9 @@ void GERBVIEW_FRAME::UpdateStatusBar()
         double dYpos = cursorPos.y - GetScreen()->m_LocalOrigin.y;
 
         line.Printf( wxT( "dx %s  dy %s  dist %s" ),
-                     MessageTextFromValue( dXpos, false ),
-                     MessageTextFromValue( dYpos,false ),
-                     MessageTextFromValue( hypot( dXpos, dYpos ), false ) );
+                     statusBarValue( dXpos ),
+                     statusBarValue( dYpos ),
+                     statusBarValue( hypot( dXpos, dYpos ), false ) );
         SetStatusText( line, 3 );
     }
 

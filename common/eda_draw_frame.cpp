@@ -136,7 +136,7 @@ EDA_DRAW_FRAME::EDA_DRAW_FRAME( KIWAY* aKiway, wxWindow* aParent, FRAME_T aFrame
     {
         CreateStatusBar( 8 )->SetDoubleBuffered( true );
 
-        GetStatusBar()->SetFont( KIUI::GetStatusFont( this ) );
+        GetStatusBar()->SetFont( KIUI::GetStatusBarFont( this ) );
 
         // set the size of the status bar subwindows:
         updateStatusBarWidths();
@@ -348,6 +348,7 @@ void EDA_DRAW_FRAME::unitsChangeRefresh()
     if( m_toolManager )
         m_toolManager->RunAction( ACTIONS::updateUnits );
 
+    updateStatusBarWidths();
     UpdateStatusBar();
     UpdateMsgPanel();
     UpdateProperties();
@@ -760,7 +761,10 @@ void EDA_DRAW_FRAME::DisplayGridMsg()
     GRID_SETTINGS& gridSettings = GetWindowSettings( config() )->grid;
     int            currentIdx = gridSettings.last_size_idx;
 
-    msg.Printf( _( "grid %s" ), gridSettings.grids[currentIdx].UserUnitsMessageText( this, false ) );
+    msg = gridSettings.grids[currentIdx].UserUnitsMessageText( this, false );
+
+    if( !KISTATUSBAR::DRAWS_ICONS )
+        msg = wxString::Format( _( "grid %s" ), msg );
 
     SetStatusText( msg, 4 );
 }
@@ -795,49 +799,53 @@ void EDA_DRAW_FRAME::OnSize( wxSizeEvent& SizeEv )
 }
 
 
+wxString EDA_DRAW_FRAME::statusBarValue( double aValue, bool aSigned ) const
+{
+    // Room for the sheets up to A1; the field grows for what is longer
+    const double longest = 999.0 * GetIuScale().IU_PER_MM;
+
+    wxString text = MessageTextFromValue( aValue, false );
+    size_t   length = MessageTextFromValue( aSigned ? -longest : longest, false ).length();
+
+    if( text.length() < length )
+        text.Pad( length - text.length(), ' ', false );
+
+    return text;
+}
+
+
 void EDA_DRAW_FRAME::updateStatusBarWidths()
 {
-    constexpr int numLocalFields = 8;
+    KISTATUSBAR* statusBar = dynamic_cast<KISTATUSBAR*>( GetStatusBar() );
 
-    wxStatusBar* stsbar = GetStatusBar();
-    int spacer = KIUI::GetTextSize( wxT( "M" ), stsbar ).x;
+    if( !statusBar )
+        return;
 
-    // Note this is a KISTATUSBAR and there are fields to the right of the ones we know about
-    int totalFields = stsbar->GetFieldsCount();
+    const wxString value = statusBarValue( 0.0 );
 
-    std::vector<int> dims = {
-        // remainder of status bar on far left is set to a default or whatever is left over.
-        -2,
+    // The rest of the bar's fields: messages at the left take 2 parts of what is left over, the
+    // current tool 1. Those of the bar's own at the right keep their widths.
+    std::vector<int> dims( statusBar->GetFieldsCount() );
 
-        // When using GetTextSize() remember the width of character '1' is not the same
-        // as the width of '0' unless the font is fixed width, and it usually won't be.
+    for( int idx = 0; idx < static_cast<int>( dims.size() ); ++idx )
+        dims[idx] = statusBar->GetStatusWidth( idx );
 
-        // zoom:
-        KIUI::GetTextSize( wxT( "Z 762000" ), stsbar ).x + spacer,
+    dims[0] = -2;
+    dims[6] = -1;
+    statusBar->SetStatusWidths( static_cast<int>( dims.size() ), dims.data() );
 
-        // cursor coords
-        KIUI::GetTextSize( wxT( "X 00000.0000  Y 00000.0000" ), stsbar ).x + spacer,
+    statusBar->SetReadout( 1, KISTATUSBAR::ICON::ZOOM, wxS( "00.00" ) );
+    statusBar->SetReadout( 2, KISTATUSBAR::ICON::CURSOR, wxString::Format( wxS( "X %s  Y %s" ), value, value ) );
+    statusBar->SetReadout( 3, KISTATUSBAR::ICON::DELTA,
+                           wxString::Format( wxS( "dx %s  dy %s  dist %s" ), value, value,
+                                             statusBarValue( 0.0, false ) ) );
+    statusBar->SetReadout( 4, KISTATUSBAR::ICON::GRID, wxEmptyString );
+    statusBar->SetReadout( 5, KISTATUSBAR::ICON::UNITS, wxEmptyString );
 
-        // delta distances
-        KIUI::GetTextSize( wxT( "dx 00000.0000  dy 00000.0000  dist 00000.0000" ), stsbar ).x + spacer,
+    // Constraint mode
+    statusBar->SetReadout( 7, KISTATUSBAR::ICON::NONE, wxEmptyString );
 
-        // grid size
-        KIUI::GetTextSize( wxT( "grid 0000.0000 x 0000.0000" ), stsbar ).x + spacer,
-
-        // units display, Inches is bigger than mm
-        KIUI::GetTextSize( _( "Inches" ), stsbar ).x + spacer,
-
-        // Size for the "Current Tool" panel
-        -1,
-
-        // constraint mode
-        KIUI::GetTextSize(  _( "Constrain to H, V, 45" ), stsbar).x + spacer
-    };
-
-    for( int idx = numLocalFields; idx < totalFields; ++idx )
-        dims.emplace_back( stsbar->GetStatusWidth( idx ) );
-
-    SetStatusWidths( dims.size(), dims.data() );
+    statusBar->SetCollapseOrder( { 1, 4, 3, 5, 7, 2 } );
 }
 
 
@@ -869,7 +877,7 @@ const wxString EDA_DRAW_FRAME::GetZoomLevelIndicator() const
     // returns a human readable value which can be displayed as zoom
     // level indicator in dialogs.
     double zoom = m_canvas->GetGAL()->GetZoomFactor();
-    return wxString::Format( wxT( "Z %.2f" ), zoom );
+    return wxString::Format( KISTATUSBAR::DRAWS_ICONS ? wxT( "%.2f" ) : wxT( "Z %.2f" ), zoom );
 }
 
 

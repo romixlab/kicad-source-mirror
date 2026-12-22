@@ -75,6 +75,7 @@ set( QA_COMMON_SRCS
     test_pdf_circle_plot.cpp
     test_pdf_unicode_plot.cpp
     test_kiid.cpp
+    test_kistatusbar.cpp
     test_layer_ids.cpp
     test_lib_id.cpp
     test_lib_tree_model_adapter.cpp

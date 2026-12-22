@@ -99,6 +99,8 @@ public:
     bool canCloseWindow( wxCloseEvent& aCloseEvent ) override;
     void doCloseWindow() override;
 
+    void updateStatusBarWidths() override;
+
     // The Tool Framework initialization
     void setupTools();
 

@@ -42,6 +42,9 @@
 #include <dialog_HTML_reporter_base.h>
 #include <trace_helpers.h>
 #include <wx/dcclient.h>
+#include <wx/graphics.h>
+#include <wx/settings.h>
+#include <memory>
 
 
 class STATUSBAR_WARNING_REPORTER_DIALOG : public DIALOG_HTML_REPORTER
@@ -216,6 +219,9 @@ void KISTATUSBAR::onBackgroundProgressClick( wxMouseEvent& aEvent )
 
 void KISTATUSBAR::onSize( wxSizeEvent& aEvent )
 {
+    // Text can measure differently since the window has come to its monitor
+    fitReadouts();
+    applyFieldWidths();
     layoutControls();
 }
 
@@ -659,8 +665,272 @@ void KISTATUSBAR::SetCustomControl( wxWindow* aControl )
 
 void KISTATUSBAR::SetStatusWidths( int aSize, const int* aWidths )
 {
-    wxStatusBar::SetStatusWidths( aSize, aWidths );
-
-    for( int i = 0; ( i < aSize ) && ( i < static_cast<int>( m_fieldWidths.size() ) ); i++ )
-        m_fieldWidths[i] = *( aWidths + i );
+    m_fieldWidths = std::vector<int>( aWidths, aWidths + aSize );
+    m_shownWidths.clear();
+    applyFieldWidths();
 }
+
+
+std::vector<int> KISTATUSBAR::CollapseWidths( std::vector<int> aWidths, const std::vector<int>& aOrder,
+                                              int aAvailable )
+{
+    int needed = 0;
+
+    for( int width : aWidths )
+        needed += std::max( width, 0 );
+
+    for( int field : aOrder )
+    {
+        if( needed <= aAvailable )
+            break;
+
+        if( field < static_cast<int>( aWidths.size() ) && aWidths[field] > 0 )
+        {
+            needed -= aWidths[field];
+            aWidths[field] = 0;
+        }
+    }
+
+    return aWidths;
+}
+
+
+void KISTATUSBAR::applyFieldWidths()
+{
+    int available = GetClientSize().x;
+
+#ifndef __WXMSW__
+    if( ShowsSizeGrip() )
+        available -= GetSizeGripRect().width;
+#endif
+
+    std::vector<int> widths = CollapseWidths( m_fieldWidths, m_collapseOrder, available );
+
+    if( widths == m_shownWidths )
+        return;
+
+    m_shownWidths = widths;
+    wxStatusBar::SetStatusWidths( static_cast<int>( widths.size() ), widths.data() );
+}
+
+
+void KISTATUSBAR::SetCollapseOrder( const std::vector<int>& aFields )
+{
+    m_collapseOrder = aFields;
+    applyFieldWidths();
+    layoutControls();
+}
+
+
+bool KISTATUSBAR::SetFont( const wxFont& aFont )
+{
+    bool changed = wxStatusBar::SetFont( aFont );
+
+    if( m_backgroundTxt )
+        m_backgroundTxt->SetFont( aFont );
+
+    fitReadouts();
+    return changed;
+}
+
+
+void KISTATUSBAR::DoUpdateStatusText( int aField )
+{
+    wxStatusBar::DoUpdateStatusText( aField );
+
+    if( m_readouts.contains( aField ) && readoutWidth( aField ) != m_fieldWidths[aField] )
+        fitReadouts();
+}
+
+
+void KISTATUSBAR::SetReadout( int aField, ICON aIcon, const wxString& aSample )
+{
+    wxCHECK( aField >= 0 && aField < m_normalFieldsCount, /* void */ );
+
+    m_readouts[aField] = { aIcon, aSample };
+    fitReadouts();
+}
+
+
+void KISTATUSBAR::fitReadouts()
+{
+    if( m_readouts.empty() )
+        return;
+
+    std::vector<int> widths = m_fieldWidths;
+
+    for( const auto& [field, readout] : m_readouts )
+        widths[field] = readoutWidth( field );
+
+    if( widths == m_fieldWidths )
+        return;
+
+    SetStatusWidths( static_cast<int>( widths.size() ), widths.data() );
+    layoutControls();
+}
+
+
+// The parts of a readout, from the height of its text.
+static int readoutMargin( int aTextHeight ) { return aTextHeight / 2; }
+static int readoutIconSize( int aTextHeight ) { return aTextHeight * 3 / 4; }
+static int readoutIconGap( int aTextHeight ) { return aTextHeight / 3; }
+
+
+int KISTATUSBAR::readoutWidth( int aField )
+{
+    const READOUT& readout = m_readouts.at( aField );
+    wxString       text = GetStatusText( aField );
+
+    if( text.IsEmpty() && readout.sample.IsEmpty() )
+        return 0;
+
+    wxSize size = KIUI::GetTextSize( readout.sample.IsEmpty() ? text : readout.sample, this );
+
+    if( !text.IsEmpty() )
+        size.IncTo( KIUI::GetTextSize( text, this ) );
+
+    // The bar keeps its borders and a gap out of the field's rectangle
+    int width = size.x + 2 * ( readoutMargin( size.y ) + GetBorderX() );
+
+    if( DRAWS_ICONS && readout.icon != ICON::NONE )
+        width += readoutIconSize( size.y ) + readoutIconGap( size.y );
+
+    return width;
+}
+
+
+#ifndef __WXMSW__
+
+static wxColour blend( const wxColour& aColour, const wxColour& aOver, double aShare )
+{
+    return wxColour( wxColour::AlphaBlend( aColour.Red(), aOver.Red(), aShare ),
+                     wxColour::AlphaBlend( aColour.Green(), aOver.Green(), aShare ),
+                     wxColour::AlphaBlend( aColour.Blue(), aOver.Blue(), aShare ) );
+}
+
+
+/// Draw an icon as lines in the square of side \a aSize at \a aX, \a aY.
+static void drawReadoutIcon( wxDC& aDC, KISTATUSBAR::ICON aIcon, double aX, double aY, double aSize,
+                             const wxColour& aColour )
+{
+    std::unique_ptr<wxGraphicsContext> gc( wxGraphicsContext::CreateFromUnknownDC( aDC ) );
+
+    if( !gc )
+        return;
+
+    gc->SetAntialiasMode( wxANTIALIAS_DEFAULT );
+    gc->SetPen( gc->CreatePen( wxGraphicsPenInfo( aColour, std::max( 1.0, aSize / 8 ) ).Cap( wxCAP_ROUND ) ) );
+    gc->SetBrush( *wxTRANSPARENT_BRUSH );
+
+    // Coordinates below are shares of the square
+    auto line =
+            [&]( double x1, double y1, double x2, double y2 )
+            {
+                gc->StrokeLine( aX + x1 * aSize, aY + y1 * aSize, aX + x2 * aSize, aY + y2 * aSize );
+            };
+
+    auto circle =
+            [&]( double x, double y, double r )
+            {
+                gc->DrawEllipse( aX + ( x - r ) * aSize, aY + ( y - r ) * aSize, 2 * r * aSize, 2 * r * aSize );
+            };
+
+    switch( aIcon )
+    {
+    case KISTATUSBAR::ICON::ZOOM:
+        circle( 0.42, 0.42, 0.34 );
+        line( 0.68, 0.68, 0.95, 0.95 );
+        break;
+
+    case KISTATUSBAR::ICON::CURSOR:
+        circle( 0.5, 0.5, 0.28 );
+        line( 0.5, 0.0, 0.5, 0.34 );
+        line( 0.5, 0.66, 0.5, 1.0 );
+        line( 0.0, 0.5, 0.34, 0.5 );
+        line( 0.66, 0.5, 1.0, 0.5 );
+        break;
+
+    case KISTATUSBAR::ICON::DELTA:
+        circle( 0.16, 0.84, 0.13 );
+        circle( 0.84, 0.16, 0.13 );
+        line( 0.28, 0.72, 0.72, 0.28 );
+        break;
+
+    case KISTATUSBAR::ICON::GRID:
+        line( 0.3, 0.05, 0.3, 0.95 );
+        line( 0.7, 0.05, 0.7, 0.95 );
+        line( 0.05, 0.3, 0.95, 0.3 );
+        line( 0.05, 0.7, 0.95, 0.7 );
+        break;
+
+    case KISTATUSBAR::ICON::UNITS:
+        gc->DrawRectangle( aX, aY + 0.26 * aSize, aSize, 0.48 * aSize );
+        line( 0.27, 0.26, 0.27, 0.5 );
+        line( 0.5, 0.26, 0.5, 0.5 );
+        line( 0.73, 0.26, 0.73, 0.5 );
+        break;
+
+    case KISTATUSBAR::ICON::NONE:
+        break;
+    }
+}
+
+
+void KISTATUSBAR::DrawFieldText( wxDC& aDC, const wxRect& aRect, int aField, int aTextHeight )
+{
+    // Given up for lack of room
+    if( aRect.width <= 0 )
+        return;
+
+    auto it = m_readouts.find( aField );
+
+    if( it == m_readouts.end() )
+    {
+        wxStatusBar::DrawFieldText( aDC, aRect, aField, aTextHeight );
+        return;
+    }
+
+    wxString text = GetStatusText( aField );
+
+    if( text.IsEmpty() )
+        return;
+
+    const wxColour bright = GetForegroundColour();
+    const wxColour dim = blend( bright, GetBackgroundColour(), 0.6 );
+    const wxColour accent = blend( wxSystemSettings::GetColour( wxSYS_COLOUR_HIGHLIGHT ), bright, 0.6 );
+
+    int height = aDC.GetTextExtent( text ).y;
+    int x = aRect.x + readoutMargin( height );
+    int y = aRect.y + ( aRect.height - height ) / 2;
+
+    wxDCClipper clip( aDC, aRect );
+
+    if( it->second.icon != ICON::NONE )
+    {
+        int size = readoutIconSize( height );
+
+        drawReadoutIcon( aDC, it->second.icon, x, aRect.y + ( aRect.height - size ) / 2.0, size, accent );
+        x += size + readoutIconGap( height );
+    }
+
+    // Beside numbers, words are labels: dim, so that the numbers stand out
+    bool     hasNumber = text.find_first_of( wxS( "0123456789" ) ) != wxString::npos;
+    wxString before;
+
+    for( size_t start = 0; start < text.length(); )
+    {
+        size_t   end = text.find( ' ', start );
+        end = end == wxString::npos ? text.length() : end + 1;
+        wxString word = text.Mid( start, end - start );
+
+        aDC.SetTextForeground( hasNumber && wxIsalpha( word[0] ) ? dim : bright );
+        aDC.DrawText( word, x + aDC.GetTextExtent( before ).x, y );
+
+        before += word;
+        start = end;
+    }
+
+    aDC.SetTextForeground( bright );
+}
+
+#endif

@@ -559,7 +559,16 @@ protected:
 
     void setupUnits( APP_SETTINGS_BASE* aCfg );
 
-    void updateStatusBarWidths();
+    /**
+     * Set the icons and widths of the status bar's fields, for the current units and font.
+     */
+    virtual void updateStatusBarWidths();
+
+    /**
+     * Return a coordinate in the user's units for the status bar, padded to the width of a long one,
+     * with its sign if \a aSigned, so that what follows keeps its place as the value changes.
+     */
+    wxString statusBarValue( double aValue, bool aSigned = true ) const;
 
     std::vector<wxWindow*> findDialogs();
 

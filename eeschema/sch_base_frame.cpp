@@ -266,14 +266,14 @@ void SCH_BASE_FRAME::UpdateStatusBar()
     VECTOR2D d         = cursorPos - screen->m_LocalOrigin;
 
     line.Printf( wxS( "X %s  Y %s" ),
-                 MessageTextFromValue( cursorPos.x, false ),
-                 MessageTextFromValue( cursorPos.y, false ) );
+                 statusBarValue( cursorPos.x ),
+                 statusBarValue( cursorPos.y ) );
     SetStatusText( line, 2 );
 
     line.Printf( wxS( "dx %s  dy %s  dist %s" ),
-                 MessageTextFromValue( d.x, false ),
-                 MessageTextFromValue( d.y, false ),
-                 MessageTextFromValue( hypot( d.x, d.y ), false ) );
+                 statusBarValue( d.x ),
+                 statusBarValue( d.y ),
+                 statusBarValue( hypot( d.x, d.y ), false ) );
     SetStatusText( line, 3 );
 
     DisplayGridMsg();

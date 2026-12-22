@@ -73,6 +73,13 @@ KICOMMON_API wxFont GetDockedPaneFont( wxWindow* aWindow );
 KICOMMON_API wxFont GetStatusFont( wxWindow* aWindow );
 
 /**
+ * Return the bold, fixed width font of the frames' status bars, so that readouts keep their place
+ * as their digits change.  The face is the StatusBarFont advanced setting where it is installed,
+ * else the system's fixed width face.
+ */
+KICOMMON_API wxFont GetStatusBarFont( wxWindow* aWindow );
+
+/**
  * Set the minimum pixel width on a text control in order to make a text
  * string be fully visible within it.
  *

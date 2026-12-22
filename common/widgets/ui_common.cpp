@@ -41,6 +41,8 @@
 #include <bitmaps/bitmap_types.h>
 #include <string_utils.h>
 #include <wx/hyperlink.h>
+#include <wx/fontenum.h>
+#include <advanced_config.h>
 
 
 const wxString KIUI::s_FocusStealableInputName = wxS( "KI_NOFOCUS" );
@@ -142,6 +144,23 @@ wxFont KIUI::GetStatusFont( wxWindow* aWindow )
 #endif
 
     return getGUIFont( aWindow, scale );
+}
+
+
+wxFont KIUI::GetStatusBarFont( wxWindow* aWindow )
+{
+    wxFont          font = GetStatusFont( aWindow );
+    const wxString& face = ADVANCED_CFG::GetCfg().m_StatusBarFont;
+
+    if( face.IsEmpty() || !wxFontEnumerator::IsValidFacename( face ) || !font.SetFaceName( face ) )
+    {
+        int size = font.GetPointSize();
+        font = GetMonospacedUIFont();
+        font.SetPointSize( size );
+    }
+
+    font.SetWeight( wxFONTWEIGHT_BOLD );
+    return font;
 }
 
 

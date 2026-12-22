@@ -60,6 +60,7 @@
 #include "tools/pl_editor_control.h"
 #include <view/view_controls.h>
 
+#include <widgets/kistatusbar.h>
 #include <wx/filedlg.h>
 #include <wx/print.h>
 #include <wx/treebook.h>
@@ -145,41 +146,8 @@ PL_EDITOR_FRAME::PL_EDITOR_FRAME( KIWAY* aKiway, wxWindow* aParent ) :
     configureToolbars();
     RecreateToolbars();
 
-    wxStatusBar* stsbar = GetStatusBar();
-    int          spacer = KIUI::GetTextSize( wxT( "M" ), stsbar ).x * 2;
-
-    int dims[] = {
-
-        // balance of status bar on far left is set to a default or whatever is left over.
-        -1,
-
-        // When using GetTextSize() remember the width of '1' is not the same
-        // as the width of '0' unless the font is fixed width, and it usually won't be.
-
-        // zoom:
-        KIUI::GetTextSize( wxT( "Z 762000" ), stsbar ).x + spacer,
-
-        // cursor coords
-        KIUI::GetTextSize( wxT( "X 0234.567  Y 0234.567" ), stsbar ).x + spacer,
-
-        // delta distances
-        KIUI::GetTextSize( wxT( "dx 0234.567  dx 0234.567" ), stsbar ).x + spacer,
-
-        // grid size
-        KIUI::GetTextSize( wxT( "grid 0234.567" ), stsbar ).x + spacer,
-
-        // Coord origin (use the bigger message)
-        KIUI::GetTextSize( _( "coord origin: Right Bottom page corner" ), stsbar ).x + spacer,
-
-        // units display, Inches is bigger than mm
-        KIUI::GetTextSize( _( "Inches" ), stsbar ).x + spacer,
-
-        // constraint mode
-        KIUI::GetTextSize( _( "Constrain to H, V, 45" ), stsbar ).x + spacer
-    };
-
-    if( stsbar )
-        stsbar->SetFieldsCount( arrayDim( dims ), dims );
+    // This frame's own fields, now that its part of the object is there
+    updateStatusBarWidths();
 
     m_auimgr.SetManagedWindow( this );
 
@@ -711,13 +679,13 @@ VECTOR2I PL_EDITOR_FRAME::ReturnCoordOriginCorner() const
 void PL_EDITOR_FRAME::DisplayGridMsg()
 {
     wxString line;
-    wxString gridformatter;
+    wxString gridformatter = KISTATUSBAR::DRAWS_ICONS ? wxString() : wxString( wxS( "grid " ) );
 
     switch( GetUserUnits() )
     {
-    case EDA_UNITS::INCH: gridformatter = wxS( "grid %.3f" ); break;
-    case EDA_UNITS::MM:   gridformatter = wxS( "grid %.4f" ); break;
-    default:              gridformatter = wxS( "grid %f" );   break;
+    case EDA_UNITS::INCH: gridformatter += wxS( "%.3f" ); break;
+    case EDA_UNITS::MM:   gridformatter += wxS( "%.4f" ); break;
+    default:              gridformatter += wxS( "%f" );   break;
     }
 
     double grid = EDA_UNIT_UTILS::UI::ToUserUnit( drawSheetIUScale, GetUserUnits(),
@@ -725,6 +693,25 @@ void PL_EDITOR_FRAME::DisplayGridMsg()
     line.Printf( gridformatter, grid );
 
     SetStatusText( line, 4 );
+}
+
+
+void PL_EDITOR_FRAME::updateStatusBarWidths()
+{
+    EDA_DRAW_FRAME::updateStatusBarWidths();
+
+    KISTATUSBAR* statusBar = dynamic_cast<KISTATUSBAR*>( GetStatusBar() );
+
+    if( !statusBar )
+        return;
+
+    const wxString value = statusBarValue( 0.0 );
+
+    // There is no distance here; the coordinate origin and the units are in fields 5 and 6
+    statusBar->SetReadout( 3, KISTATUSBAR::ICON::DELTA, wxString::Format( wxS( "dx %s  dy %s" ), value, value ) );
+    statusBar->SetReadout( 5, KISTATUSBAR::ICON::NONE, _( "coord origin: Right Bottom page corner" ) );
+    statusBar->SetReadout( 6, KISTATUSBAR::ICON::UNITS, wxEmptyString );
+    statusBar->SetCollapseOrder( { 1, 4, 5, 3, 6, 7, 2 } );
 }
 
 
@@ -766,11 +753,6 @@ void PL_EDITOR_FRAME::UpdateStatusBar()
     // Display absolute coordinates:
     VECTOR2D cursorPos = GetCanvas()->GetViewControls()->GetCursorPosition();
     VECTOR2D coord = cursorPos - originCoord;
-    double   dXpos = EDA_UNIT_UTILS::UI::ToUserUnit( drawSheetIUScale, GetUserUnits(), coord.x * Xsign );
-    double   dYpos = EDA_UNIT_UTILS::UI::ToUserUnit( drawSheetIUScale, GetUserUnits(), coord.y * Ysign );
-
-    wxString absformatter = wxT( "X %.4g  Y %.4g" );
-    wxString locformatter = wxT( "dx %.4g  dy %.4g" );
 
     switch( GetUserUnits() )
     {
@@ -784,7 +766,7 @@ void PL_EDITOR_FRAME::UpdateStatusBar()
     wxString line;
 
     // Display abs coordinates
-    line.Printf( absformatter, dXpos, dYpos );
+    line.Printf( wxT( "X %s  Y %s" ), statusBarValue( coord.x * Xsign ), statusBarValue( coord.y * Ysign ) );
     SetStatusText( line, 2 );
 
     // Display relative coordinates:
@@ -792,9 +774,7 @@ void PL_EDITOR_FRAME::UpdateStatusBar()
     {
         double dx = cursorPos.x - GetScreen()->m_LocalOrigin.x;
         double dy = cursorPos.y - GetScreen()->m_LocalOrigin.y;
-        dXpos = EDA_UNIT_UTILS::UI::ToUserUnit( drawSheetIUScale, GetUserUnits(), dx * Xsign );
-        dYpos = EDA_UNIT_UTILS::UI::ToUserUnit( drawSheetIUScale, GetUserUnits(), dy * Ysign );
-        line.Printf( locformatter, dXpos, dYpos );
+        line.Printf( wxT( "dx %s  dy %s" ), statusBarValue( dx * Xsign ), statusBarValue( dy * Ysign ) );
         SetStatusText( line, 3 );
     }
 

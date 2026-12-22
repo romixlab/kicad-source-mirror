@@ -177,7 +177,7 @@ KICAD_MANAGER_FRAME::KICAD_MANAGER_FRAME( wxWindow* parent, const wxString& titl
     Pgm().GetBackgroundJobMonitor().RegisterStatusBar( (KISTATUSBAR*) GetStatusBar() );
     Pgm().GetNotificationsManager().RegisterStatusBar( (KISTATUSBAR*) GetStatusBar() );
     Pgm().RegisterLibraryLoadStatusBar( (KISTATUSBAR*) GetStatusBar() );
-    GetStatusBar()->SetFont( KIUI::GetStatusFont( this ) );
+    GetStatusBar()->SetFont( KIUI::GetStatusBarFont( this ) );
 
     // Give an icon
     wxIcon icon;

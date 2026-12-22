@@ -778,8 +778,8 @@ void PCB_BASE_FRAME::UpdateStatusBar()
         double   theta = RAD2DEG( atan2( -dy, dx ) );
         double   ro = hypot( dx, dy );
 
-        line.Printf( wxT( "r %s  theta %.3f" ),
-                     MessageTextFromValue( ro, false ),
+        line.Printf( wxT( "r %s  theta %8.3f" ),
+                     statusBarValue( ro, false ),
                      theta );
 
         SetStatusText( line, 3 );
@@ -791,8 +791,8 @@ void PCB_BASE_FRAME::UpdateStatusBar()
 
     // Display absolute coordinates:
     line.Printf( wxT( "X %s  Y %s" ),
-                 MessageTextFromValue( userXpos, false ),
-                 MessageTextFromValue( userYpos, false ) );
+                 statusBarValue( userXpos ),
+                 statusBarValue( userYpos ) );
     SetStatusText( line, 2 );
 
     if( !GetShowPolarCoords() )  // display relative cartesian coordinates
@@ -806,9 +806,9 @@ void PCB_BASE_FRAME::UpdateStatusBar()
         userYpos = m_originTransforms.ToDisplayRelY( relYpos );
 
         line.Printf( wxT( "dx %s  dy %s  dist %s" ),
-                     MessageTextFromValue( userXpos, false ),
-                     MessageTextFromValue( userYpos, false ),
-                     MessageTextFromValue( hypot( userXpos, userYpos ), false ) );
+                     statusBarValue( userXpos ),
+                     statusBarValue( userYpos ),
+                     statusBarValue( hypot( userXpos, userYpos ), false ) );
         SetStatusText( line, 3 );
     }
 
